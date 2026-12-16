@@ -1,0 +1,100 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BotaoAcao } from "@/components/formulario";
+import { Abrir, Cartao, Kpi, Kpis, Titulo, Vazio } from "@/components/ui";
+import { brl, dataBR, hojeISO, nomeMes } from "@/lib/formato";
+import { exigirUsuario } from "@/lib/supabase/server";
+import { excluirFiado, excluirPagamento, quitarMes } from "../../actions";
+import { FormFiado } from "../../form-fiado";
+import { FormEditarFiado, FormPagamento } from "./forms";
+
+export default async function ClientePage({ params }: PageProps<"/fiado/cliente/[id]">) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
+  const { sb } = await exigirUsuario();
+  const [{ data: cliente }, { data: meses }, { data: fiados }, { data: pagamentos }] = await Promise.all([
+    sb.from("clientes").select("id, nome").eq("id", id).maybeSingle(),
+    sb.from("v_fiado_cliente_mes").select("mes_referencia, total_fiado, total_pago, saldo").eq("cliente_id", id).order("mes_referencia"),
+    sb.from("fiados").select("id, data, mes_referencia, valor, produtos").eq("cliente_id", id).order("data", { ascending: false }).order("id", { ascending: false }),
+    sb.from("fiado_pagamentos").select("id, data, mes_referencia, valor, observacao").eq("cliente_id", id).order("data", { ascending: false }),
+  ]);
+  if (!cliente) notFound();
+  const hoje = hojeISO();
+  const totalGeral = (meses ?? []).reduce((a, m) => a + Number(m.saldo), 0);
+  const abertos = (meses ?? []).filter((m) => Number(m.saldo) > 0);
+
+  return (
+    <>
+      <Titulo acao={<Link href="/fiado" className="text-sm text-stone-500">‹ voltar</Link>}>{cliente.nome}</Titulo>
+      <Kpis>
+        <Kpi rotulo="Total devendo" valor={brl(totalGeral)} tom={totalGeral > 0 ? "neg" : "pos"} />
+        <Kpi rotulo="Meses em aberto" valor={abertos.length} />
+      </Kpis>
+
+      <Cartao titulo="Por mês">
+        {(meses ?? []).length === 0 ? <Vazio>Sem lançamentos.</Vazio> : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-stone-500">
+              <tr><th className="py-2">Mês</th><th className="n">Fiado</th><th className="n hidden sm:table-cell">Pago</th><th className="n">Devendo</th><th /></tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {(meses ?? []).map((m) => (
+                <tr key={m.mes_referencia}>
+                  <td className="py-2">{nomeMes(m.mes_referencia)}</td>
+                  <td className="n">{brl(m.total_fiado)}</td>
+                  <td className="n hidden text-stone-500 sm:table-cell">{brl(m.total_pago)}</td>
+                  <td className={`n font-medium ${Number(m.saldo) > 0 ? "text-red-700" : "text-emerald-700"}`}>{brl(m.saldo)}</td>
+                  <td className="pl-2 text-right">
+                    {Number(m.saldo) > 0 && (
+                      <BotaoAcao acao={quitarMes} campos={{ cliente_id: id, mes: m.mes_referencia, data: hoje }}
+                        confirmar={`Quitar ${brl(m.saldo)} de ${nomeMes(m.mes_referencia)}?`}>Quitar</BotaoAcao>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Cartao>
+
+      <Abrir rotulo="+ Lançar fiado para este cliente"><FormFiado clientes={[cliente.nome]} cliente={cliente.nome} hoje={hoje} /></Abrir>
+      <Abrir rotulo="+ Registrar pagamento">
+        <FormPagamento clienteId={id} hoje={hoje} meses={(meses ?? []).map((m) => ({ mes: m.mes_referencia.slice(0, 7), saldo: Number(m.saldo) }))} />
+      </Abrir>
+
+      <Cartao titulo="Lançamentos de fiado">
+        {(fiados ?? []).length === 0 ? <Vazio>Nenhum fiado.</Vazio> : (
+          <ul className="divide-y divide-stone-100">
+            {(fiados ?? []).map((f) => (
+              <li key={f.id} className="py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span>{dataBR(f.data)} · <span className="font-medium tabular-nums">{brl(f.valor)}</span>
+                    {f.produtos && <span className="text-stone-500"> · {f.produtos}</span>}</span>
+                  <BotaoAcao acao={excluirFiado} campos={{ id: f.id }} variante="perigo" confirmar="Excluir este lançamento?">Excluir</BotaoAcao>
+                </div>
+                <details className="mt-1 text-sm">
+                  <summary className="cursor-pointer text-xs text-emerald-800">Editar</summary>
+                  <FormEditarFiado fiado={f} />
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Cartao>
+
+      <Cartao titulo="Pagamentos">
+        {(pagamentos ?? []).length === 0 ? <Vazio>Nenhum pagamento registrado.</Vazio> : (
+          <ul className="divide-y divide-stone-100 text-sm">
+            {(pagamentos ?? []).map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>{dataBR(p.data)} · <span className="font-medium text-emerald-700">{brl(p.valor)}</span>
+                  <span className="text-stone-500"> · ref. <span>{nomeMes(p.mes_referencia)}</span>{p.observacao ? ` · ${p.observacao}` : ""}</span></span>
+                <BotaoAcao acao={excluirPagamento} campos={{ id: p.id }} variante="perigo" confirmar="Excluir este pagamento?">Excluir</BotaoAcao>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Cartao>
+    </>
+  );
+}

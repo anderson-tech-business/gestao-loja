@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Todas as telas dependem do usuário logado (cookies do Supabase), então são
+  // renderizadas por requisição; Cache Components fica desligado (ver docs/architecture.md).
+  cacheComponents: false,
   turbopack: {
     rules: {
       "*.css": {

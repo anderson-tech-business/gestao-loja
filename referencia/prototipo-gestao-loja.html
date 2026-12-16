@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gestão da loja</title>
+<meta name="claude:search" content="Sistema de gestão de loja de materiais de construção ligado a planilhas Google. Consulta e lança fiados por cliente, fluxo de caixa diário e mensal, boletos a vencer e gastos fixos, e produtos com custo, venda, lucro líquido após 8% de imposto e dias entre compras. Painel em abas com busca, formulários e totais.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--card:light-dark(#fff,#0e1a3a);--ink:light-dark(#0b1630,#e8ecf7);--mute:light-dark(#5a6684,#9aa6c6);--line:light-dark(#dde3ef,#1f2d55);--band:#0b1f4b;--acc:#e0115f;--ok:light-dark(#0a7a4a,#4fd69a);--bad:light-dark(#c0123c,#ff6b8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.s{min-height:34px;padding:0 10px;font-size:14px}
+input,select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+header{background:var(--band);color:#fff;padding:22px 16px 0}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:16px}
+header .wrap{padding:0}
+header h1{font-size:clamp(30px,5vw,46px);font-weight:800}
+header p{margin:6px 0 16px;color:#b9c4e4}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:#cfd8f2;text-decoration:none;padding:12px 18px;border-radius:12px 12px 0 0;font-weight:600}
+nav a.on{background:var(--bg);color:var(--ink)}
+#status{font-size:14px;margin:0 0 12px;color:#b9c4e4}
+#status b{color:#fff}
+</style>
+<header><div class="wrap">
+<h1>Gestão da loja</h1>
+<p>Fiados, caixa, boletos e produtos — lidos e gravados direto nas suas planilhas Google.</p>
+<div id="status">Conectando ao Google Sheets…</div>
+<nav id="nav">
+<a href="#fiado" data-v="fiado">Fiado</a><a href="#caixa" data-v="caixa">Caixa</a><a href="#saidas" data-v="saidas">Saídas</a><a href="#produtos" data-v="produtos">Produtos</a>
+</nav></div></header>
+
+<style>
+main{padding-block:22px 60px}
+section.v{display:none}section.v.on{display:block}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.row>label{flex:1 1 180px}
+label span{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:16px 0}
+.k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.k small{color:var(--mute);font-size:14px}
+.k b{display:block;font:800 clamp(24px,3.4vw,34px)/1.1 "Red Hat Display",sans-serif;margin-top:4px}
+.k.hot{background:var(--band);color:#fff;border-color:var(--band)}.k.hot small{color:#b9c4e4}
+.k.acc b{color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+.card h2{font-size:22px;margin-bottom:12px}
+.card h3{font-size:18px;margin:14px 0 8px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.neg{color:var(--bad)}.pos{color:var(--ok)}
+.muted{color:var(--mute);font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--acc);color:#fff;font-size:13px;font-weight:600}
+.bar{height:10px;border-radius:5px;background:var(--acc)}
+.msg{padding:12px 14px;border-radius:10px;margin-top:12px;border:1px solid var(--line)}
+.msg.err{border-color:var(--bad);color:var(--bad)}.msg.ok{border-color:var(--ok);color:var(--ok)}
+.loading{color:var(--mute);padding:20px 0}
+.alert{background:var(--acc);color:#fff;border-radius:14px;padding:18px;margin-top:16px}
+.alert h2{font-size:22px}
+.alert table td,.alert table th{border-color:rgba(255,255,255,.25);color:#fff}
+dialog{border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);width:min(560px,94vw)}
+dialog::backdrop{background:rgba(5,10,30,.55)}
+dialog form{padding:20px;display:grid;gap:12px}
+dialog h2{font-size:22px}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+</style>
+<main class="wrap">
+
+<!-- FIADO -->
+<section class="v" id="v-fiado">
+<div class="row">
+<label><span>Buscar cliente</span><input id="f-q" placeholder="Nome do cliente" list="f-names" autocomplete="off"></label>
+<label style="flex:0 1 200px"><span>Mês</span><select id="f-mes"></select></label>
+<button class="p" id="f-add">+ Lançar fiado</button>
+</div>
+<div class="kpis" id="f-kpis"></div>
+<div class="grid2">
+<div class="card"><h2 id="f-title">Fiados do mês</h2><div class="scroll"><table class="stack"><thead><tr><th>Cliente</th><th class="n">Devendo</th><th>Produtos</th><th></th></tr></thead><tbody id="f-list"></tbody></table></div></div>
+<div class="card"><h2>Resultado da busca</h2><p class="muted" id="f-hint">Digite um nome para ver o que o cliente deve em todos os meses.</p><div class="scroll"><table class="stack"><thead><tr><th>Cliente</th><th>Mês</th><th class="n">Valor</th><th>Produtos</th></tr></thead><tbody id="f-search"></tbody></table></div><div id="f-stot"></div></div>
+</div>
+<datalist id="f-names"></datalist>
+</section>
+
+<!-- CAIXA -->
+<section class="v" id="v-caixa">
+<div class="row">
+<label style="flex:0 1 220px"><span>Mês</span><select id="c-mes"></select></label>
+<button class="p" id="c-hoje">Lançar caixa de hoje</button>
+</div>
+<div class="kpis" id="c-kpis"></div>
+<div class="card"><h2>Fluxo de caixa dia a dia</h2><p class="muted">Entradas = dinheiro + cartão + pix + fiado recebido. Toque em “Editar” para lançar ou corrigir o dia.</p>
+<div class="scroll"><table class="stack"><thead id="c-head"></thead><tbody id="c-list"></tbody></table></div></div>
+</section>
+
+<!-- SAIDAS -->
+<section class="v" id="v-saidas">
+<div id="s-alert"></div>
+<div class="row" style="margin-top:16px">
+<label style="flex:0 1 200px"><span>Dia</span><input type="date" id="s-dia"></label>
+<label><span>Buscar boleto</span><input id="s-q" placeholder="Fornecedor ou descrição" autocomplete="off"></label>
+<button class="p" id="s-add">+ Inserir boleto</button>
+</div>
+<div class="kpis" id="s-kpis"></div>
+<div class="grid2">
+<div class="card"><h2 id="s-dtitle">A pagar no dia</h2><div class="scroll"><table class="stack"><thead><tr><th>Boleto</th><th class="n">Valor</th><th>Vence</th></tr></thead><tbody id="s-day"></tbody></table></div></div>
+<div class="card"><h2>Gastos fixos</h2><div class="scroll"><table class="stack"><thead><tr><th>Gasto</th><th class="n">Valor</th><th>Dia</th></tr></thead><tbody id="s-fix"></tbody></table></div></div>
+</div>
+<div class="card"><h2 id="s-ltitle">Boletos do mês</h2><div class="scroll"><table class="stack"><thead><tr><th>Boleto</th><th class="n">Valor</th><th>Vencimento</th><th>Mês</th></tr></thead><tbody id="s-list"></tbody></table></div></div>
+</section>
+
+<!-- PRODUTOS -->
+<section class="v" id="v-produtos">
+<div class="row">
+<label><span>Buscar produto</span><input id="p-q" placeholder="Ex.: sifão, cola, luva" autocomplete="off"></label>
+<label style="flex:0 1 260px"><span>Categoria (aba)</span><select id="p-cat"><option value="">Todas</option></select></label>
+<button id="p-sum">Somatória</button>
+<button class="p" id="p-new">+ Novo produto</button>
+</div>
+<p class="muted" id="p-prog"></p>
+<div id="p-sumbox"></div>
+<div class="card"><h2>Produtos</h2><p class="muted">Lucro líquido = venda − compra − 8% de imposto sobre a venda. Dados da última compra.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Produto</th><th>Categoria</th><th class="n">Compra</th><th class="n">Venda</th><th class="n">Lucro líq.</th><th class="n">Margem</th><th>Última</th><th class="n">Dias entre compras</th><th></th></tr></thead><tbody id="p-list"></tbody></table></div>
+<p class="muted" id="p-more"></p></div>
+</section>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dlg-f"></form></dialog>
+
+<script>
+{
+const ID={caixa:'1zM3nkahTmKf6E0PDIQgNt3lr6uGy7kgO50UwiQ5NC28',saidas:'1hL_khMv7vv2PISVIFFOTjELVymVNXh610mrMuwDJx_o',prod:'17MGl0UC9KSUoUqiDqKvqFk9XVXfsrztHvR0MfxQxnc4',fiado:'1b-Etgg_X--cnrZvyO7uXj80SjhRUg7jtWSGMZ09tkNo'};
+const SRV='Google Sheets', TAX=0.08;
+const MES=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+const num=v=>{if(typeof v==='number')return v;let s=String(v??'').trim();if(!s)return 0;let neg=/^\(.*\)$/.test(s)||/^-/.test(s.replace(/R\$\s*/,''));s=s.replace(/[^\d,.-]/g,'').replace(/-/g,'');if(s.includes(',')){s=s.replace(/\./g,'').replace(',','.')}else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const n=parseFloat(s);return isNaN(n)?0:(neg?-n:n)};
+const isNum=v=>/\d/.test(String(v??''));
+const R=n=>(n<0?'-':'')+'R$ '+Math.abs(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const comma=n=>String(Math.round(n*100)/100).replace('.',',');
+const col=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s};
+const q=t=>"'"+t.replace(/'/g,"''")+"'";
+const now=new Date(), YEAR=now.getFullYear(), CM=now.getMonth();
+const dmy=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
+const dm=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pdm=s=>{const m=String(s??'').match(/(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/);if(!m)return null;let y=m[3]?+m[3]:null;if(y&&y<100)y+=2000;return{d:+m[1],m:+m[2]-1,y}};
+const fromIso=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+
+let mcp=null;
+const status=(h)=>{$('status').innerHTML=h};
+function errText(e){
+  const c=e?.code||'';
+  if(c==='server_not_connected'||c==='selection_required')return 'O Google Sheets não está conectado na sua conta. Conecte em claude.ai → Configurações → Conectores e recarregue.';
+  if(c==='needs_reauth')return 'A conexão com o Google expirou. Reconecte o Google Sheets em claude.ai → Configurações → Conectores.';
+  if(c==='approval_required'||c==='not_in_manifest')return 'O acesso ao Google Sheets precisa ser autorizado para esta página. Recarregue e clique em Permitir.';
+  if(c==='blocked_by_policy')return 'Esta ação do Google Sheets não está disponível para a sua conta.';
+  if(c==='tool_error'){const m=String(e.message||'');if(/permission|denied|not found/i.test(m))return 'Sua conta Google não tem acesso de edição a esta planilha. Peça ao dono para compartilhá-la com você.';return 'O Google Sheets recusou a operação: '+m.slice(0,200)}
+  if(c==='server_unavailable'||c==='upstream_error')return 'O Google Sheets não respondeu agora. Tente de novo em instantes.';
+  return 'Erro: '+(e?.message||c||e);
+}
+async function call(tool,input){
+  if(!mcp)throw{code:'not_granted',message:'Conexão indisponível nesta visualização.'};
+  let r;
+  try{r=await mcp.callTool(SRV,tool,input,{cache:false})}
+  catch(e){if(e?.retryable&&/get_/.test(tool)){await new Promise(z=>setTimeout(z,(e.retryAfterMs||800)+Math.random()*500));r=await mcp.callTool(SRV,tool,input,{cache:false})}else throw e}
+  let p=r.payload;
+  if(typeof p==='string'){try{p=JSON.parse(p)}catch{}}
+  if(p&&p.content&&!Array.isArray(p.content))p=p.content;
+  return p||{};
+}
+const getV=async(id,range)=>(await call('get_values',{spreadsheetId:id,range})).values||[];
+const putV=(id,range,values)=>call('update_values',{spreadsheetId:id,range,values});
+const tabs=async id=>((await call('get_spreadsheet',{spreadsheetId:id,fields:['sheets.properties.title','sheets.properties.gridProperties']})).sheets||[]).map(s=>({t:s.properties.title,cols:s.properties.gridProperties?.columnCount||26,rows:s.properties.gridProperties?.rowCount||1000}));
+async function cells(id,range){const p=await call('get_spreadsheet',{spreadsheetId:id,ranges:[range],fields:['sheets.data.rowData.values.userEnteredValue']});return (p.sheets?.[0]?.data?.[0]?.rowData||[]).map(r=>(r.values||[]).map(v=>v.userEnteredValue||{}))}
+const monthTab=(list,m)=>list.find(x=>norm(x.t).startsWith(norm(MES[m]).slice(0,3)));
+
+/* ---------- dialog ---------- */
+function dialog(title,fields,onOk,okLabel='Salvar'){
+  const f=$('dlg-f');
+  f.innerHTML='<h2>'+esc(title)+'</h2>'+fields.map(x=>x.html?x.html:'<label><span>'+esc(x.label)+'</span><input id="d-'+x.id+'" type="'+(x.type||'text')+'"'+(x.list?' list="'+x.list+'"':'')+(x.step?' step="'+x.step+'"':'')+' value="'+esc(x.value??'')+'"'+(x.req?' required':'')+' inputmode="'+(x.type==='number'?'decimal':'text')+'"></label>').join('')+'<div id="d-msg"></div><div class="acts"><button type="button" id="d-x">Cancelar</button><button class="p" id="d-ok" value="ok">'+esc(okLabel)+'</button></div>';
+  $('d-x').onclick=()=>$('dlg').close();
+  f.onsubmit=async ev=>{ev.preventDefault();const v={};fields.forEach(x=>{if(x.id)v[x.id]=$('d-'+x.id).value.trim()});
+    $('d-ok').disabled=true;$('d-msg').innerHTML='<p class="muted">Gravando na planilha…</p>';
+    try{const m=await onOk(v);$('dlg').close();if(m)toast(m)}catch(e){$('d-msg').innerHTML='<div class="msg err">'+esc(e.user||errText(e))+'</div>';$('d-ok').disabled=false}};
+  $('dlg').showModal();
+}
+function toast(m){const d=document.createElement('div');d.className='msg ok';d.textContent=m;const v=document.querySelector('section.v.on');v.prepend(d);setTimeout(()=>d.remove(),5000)}
+const fail=(el,e)=>{$(el).innerHTML='<div class="msg err">'+esc(errText(e))+'</div>'};
+const monthOpts=sel=>{$(sel).innerHTML=MES.map((m,i)=>'<option value="'+i+'"'+(i===CM?' selected':'')+'>'+m[0]+m.slice(1).toLowerCase()+' '+YEAR+'</option>').join('')};
+
+/* ================= FIADO ================= */
+const F={rows:[],blocks:[],loaded:false,tab:'FIADO 2026'};
+async function loadFiado(){
+  $('f-list').innerHTML='<tr><td colspan="4" class="loading">Carregando fiados…</td></tr>';
+  try{
+    const t=await tabs(ID.fiado);const tb=t.find(x=>/FIADO/i.test(x.t))||t[0];F.tab=tb.t;
+    const v=await getV(ID.fiado,q(F.tab)+'!A1:AZ300');F.rows=v;F.blocks=[];
+    (v[0]||[]).forEach((c,i)=>{const n=norm(v[0][i+1]);if(/^MES/.test(norm(c))){const m=MES.findIndex(x=>n&&n.startsWith(norm(x).slice(0,3)));if(m>=0)F.blocks.push({m,nc:i,vc:i+1,pc:i+2})}});
+    F.loaded=true;renderFiado();
+  }catch(e){fail('f-list',e);$('f-list').innerHTML='<tr><td colspan="4">'+$('f-list').innerHTML+'</td></tr>'}
+}
+function fEntries(b){const out=[];for(let r=2;r<F.rows.length;r++){const n=(F.rows[r]||[])[b.nc];if(!n||!String(n).trim()||/^CLIENTE/.test(norm(n)))continue;out.push({r:r+1,name:String(n).trim(),val:num(F.rows[r][b.vc]),prod:(F.rows[r][b.pc]||'').trim(),b})}return out}
+function renderFiado(){
+  if(!F.loaded)return;
+  const m=+$('f-mes').value, b=F.blocks.find(x=>x.m===m);
+  $('f-title').textContent='Fiados de '+MES[m].toLowerCase();
+  const all=new Set();F.blocks.forEach(x=>fEntries(x).forEach(e=>all.add(e.name)));
+  $('f-names').innerHTML=[...all].sort().map(n=>'<option value="'+esc(n)+'">').join('');
+  if(!b){$('f-kpis').innerHTML='';$('f-list').innerHTML='<tr><td colspan="4" class="muted">Não existe bloco de '+MES[m].toLowerCase()+' na planilha FIADOS.</td></tr>';}
+  else{
+    const es=fEntries(b), tot=es.reduce((a,e)=>a+e.val,0), sheetTot=num((F.rows[1]||[])[b.vc]);
+    const big=es.slice().sort((a,c)=>c.val-a.val)[0];
+    $('f-kpis').innerHTML='<div class="k hot"><small>Total de fiados no mês</small><b>'+R(sheetTot||tot)+'</b></div><div class="k"><small>Clientes devendo</small><b>'+es.length+'</b></div><div class="k acc"><small>Maior débito</small><b>'+(big?R(big.val):'—')+'</b><small>'+esc(big?big.name:'')+'</small></div>';
+    $('f-list').innerHTML=es.sort((a,c)=>c.val-a.val).map(e=>'<tr><td><b>'+esc(e.name)+'</b></td><td class="n">'+R(e.val)+'</td><td class="muted">'+esc(e.prod)+'</td><td><button class="s" data-fe="'+e.r+'">Editar</button></td></tr>').join('')||'<tr><td colspan="4" class="muted">Nenhum fiado neste mês.</td></tr>';
+    document.querySelectorAll('[data-fe]').forEach(x=>x.onclick=()=>editFiado(es.find(e=>e.r==x.dataset.fe)));
+  }
+  searchFiado();
+}
+function searchFiado(){
+  const s=norm($('f-q').value);
+  if(!s){$('f-search').innerHTML='';$('f-stot').innerHTML='';$('f-hint').style.display='';return}
+  $('f-hint').style.display='none';
+  const hits=[];F.blocks.forEach(b=>fEntries(b).forEach(e=>{if(norm(e.name).includes(s))hits.push(e)}));
+  hits.sort((a,c)=>c.b.m-a.b.m);
+  $('f-search').innerHTML=hits.map(e=>'<tr><td><b>'+esc(e.name)+'</b></td><td>'+MES[e.b.m][0]+MES[e.b.m].slice(1).toLowerCase()+'</td><td class="n">'+R(e.val)+'</td><td class="muted">'+esc(e.prod)+'</td></tr>').join('')||'<tr><td colspan="4" class="muted">Nenhum cliente encontrado.</td></tr>';
+  const cur=hits.filter(e=>e.b.m===+$('f-mes').value).reduce((a,e)=>a+e.val,0), all=hits.reduce((a,e)=>a+e.val,0);
+  $('f-stot').innerHTML=hits.length?'<div class="kpis"><div class="k hot"><small>Devendo no mês selecionado</small><b>'+R(cur)+'</b></div><div class="k"><small>Soma em todos os meses</small><b>'+R(all)+'</b></div></div>':'';
+}
+function addFiado(){
+  const m=+$('f-mes').value,b=F.blocks.find(x=>x.m===m);
+  if(!b){toast('Não existe bloco de '+MES[m].toLowerCase()+' na planilha FIADOS.');return}
+  dialog('Lançar fiado — '+MES[m].toLowerCase(),[{id:'n',label:'Cliente',list:'f-names',req:1,value:$('f-q').value},{id:'v',label:'Valor (R$)',type:'number',step:'0.01',req:1},{id:'p',label:'Produto(s) em débito',req:1}],async v=>{
+    const val=num(v.v);if(!(val>0))throw{user:'Informe um valor maior que zero.'};
+    const fresh=await getV(ID.fiado,q(F.tab)+'!A1:AZ300');F.rows=fresh;
+    const ex=fEntries(b).find(e=>norm(e.name)===norm(v.n));
+    const prod=v.p+' ('+dm(new Date())+' '+R(val)+')';
+    if(ex){
+      const c=(await cells(ID.fiado,q(F.tab)+'!'+col(b.vc)+ex.r))[0]?.[0]||{};
+      const f=c.formulaValue?c.formulaValue+'+'+comma(val):'='+comma(c.numberValue??num(c.stringValue))+'+'+comma(val);
+      await putV(ID.fiado,q(F.tab)+'!'+col(b.vc)+ex.r+':'+col(b.pc)+ex.r,[[f,ex.prod?ex.prod+' | '+prod:prod]]);
+      await loadFiado();return 'Somado '+R(val)+' ao débito de '+ex.name+'.';
+    }
+    let r=3;for(let i=2;i<F.rows.length;i++){if(String((F.rows[i]||[])[b.nc]||'').trim())r=i+2}
+    await putV(ID.fiado,q(F.tab)+'!'+col(b.nc)+r+':'+col(b.pc)+r,[[v.n.toUpperCase(),val,prod]]);
+    await loadFiado();
+    return 'Fiado de '+v.n+' lançado (linha '+r+').'+(r>48?' Atenção: o total da planilha soma só até a linha 48.':'');
+  });
+}
+function editFiado(e){
+  dialog('Editar fiado — '+e.name,[{id:'v',label:'Valor devendo (R$)',type:'number',step:'0.01',value:e.val},{id:'p',label:'Produtos',value:e.prod},{html:'<p class="muted">Para quitar o débito, deixe o valor em 0.</p>'}],async v=>{
+    const b=e.b;await putV(ID.fiado,q(F.tab)+'!'+col(b.vc)+e.r+':'+col(b.pc)+e.r,[[num(v.v),v.p]]);
+    await loadFiado();return 'Fiado de '+e.name+' atualizado.';
+  });
+}
+
+/* ================= CAIXA ================= */
+const C={t:null,v:[],h:{},tabs:null};
+const CF=[['ABRI CAIXA','Abertura'],['DINHEIRO','Dinheiro'],['CARTAO','Cartão'],['PIX','Pix'],['FIADO','Fiado (vendido)'],['SAIDA','Saída'],['SISTEMA','Sistema'],['PG. FIADO','Fiado recebido'],['SANGRIA','Sangria']];
+async function loadCaixa(){
+  const m=+$('c-mes').value;$('c-list').innerHTML='<tr><td class="loading">Carregando caixa…</td></tr>';$('c-kpis').innerHTML='';
+  try{
+    C.tabs=C.tabs||await tabs(ID.caixa);const t=monthTab(C.tabs,m);
+    if(!t){$('c-head').innerHTML='';$('c-list').innerHTML='<tr><td class="muted">A planilha CAIXA não tem aba de '+MES[m].toLowerCase()+'.</td></tr>';return}
+    C.t=t.t;C.v=await getV(ID.caixa,q(C.t)+'!A1:Z40');
+    let hr=C.v.findIndex(r=>r&&norm(r[0]).startsWith('DATA'));if(hr<0)hr=1;C.hr=hr;C.h={};
+    (C.v[hr]||[]).forEach((h,i)=>{if(h)C.h[norm(h)]=i});
+    renderCaixa();
+  }catch(e){$('c-head').innerHTML='';fail('c-list',e);$('c-list').innerHTML='<tr><td>'+$('c-list').innerHTML+'</td></tr>'}
+}
+const cv=(r,k)=>C.h[k]==null?0:num(r[C.h[k]]);
+function cDays(){const out=[];for(let i=C.hr+1;i<C.v.length;i++){const r=C.v[i]||[];const d=pdm(r[0]);if(!d)continue;out.push({row:i+1,d,r,ent:cv(r,'DINHEIRO')+cv(r,'CARTAO')+cv(r,'PIX')+cv(r,'PG. FIADO'),sai:cv(r,'SAIDA'),san:cv(r,'SANGRIA')})}return out}
+function renderCaixa(){
+  const ds=cDays(), used=ds.filter(x=>x.ent||x.sai||x.san||cv(x.r,'ABRI CAIXA'));
+  const E=ds.reduce((a,x)=>a+x.ent,0),S=ds.reduce((a,x)=>a+x.sai,0),SG=ds.reduce((a,x)=>a+x.san,0),FI=ds.reduce((a,x)=>a+cv(x.r,'FIADO'),0);
+  $('c-kpis').innerHTML='<div class="k hot"><small>Entradas no mês</small><b>'+R(E)+'</b></div><div class="k acc"><small>Saídas no mês</small><b>'+R(S)+'</b></div><div class="k"><small>Saldo (entradas − saídas)</small><b class="'+(E-S<0?'neg':'')+'">'+R(E-S)+'</b></div><div class="k"><small>Sangrias</small><b>'+R(SG)+'</b><small>'+used.length+' dias com movimento · média '+R(used.length?E/used.length:0)+'/dia</small></div>';
+  const cols=['DINHEIRO','CARTAO','PIX','PG. FIADO'].filter(k=>C.h[k]!=null);
+  $('c-head').innerHTML='<tr><th>Dia</th>'+cols.map(k=>'<th class="n">'+esc(CF.find(c=>c[0]===k)[1])+'</th>').join('')+'<th class="n">Entradas</th><th class="n">Saída</th><th class="n">Saldo do dia</th><th class="n">Acumulado</th><th></th></tr>';
+  let acc=0;const td=new Date();
+  $('c-list').innerHTML=ds.map(x=>{acc+=x.ent-x.sai;const today=x.d.d===td.getDate()&&+$('c-mes').value===td.getMonth();return '<tr'+(today?' style="background:color-mix(in srgb,var(--acc) 10%,transparent)"':'')+'><td><b>'+String(x.d.d).padStart(2,'0')+'/'+String(+$('c-mes').value+1).padStart(2,'0')+'</b>'+(today?' <span class="pill">hoje</span>':'')+'</td>'+cols.map(k=>'<td class="n">'+(cv(x.r,k)?R(cv(x.r,k)):'')+'</td>').join('')+'<td class="n pos">'+(x.ent?R(x.ent):'')+'</td><td class="n neg">'+(x.sai?R(x.sai):'')+'</td><td class="n">'+(x.ent||x.sai?R(x.ent-x.sai):'')+'</td><td class="n">'+R(acc)+'</td><td><button class="s" data-cd="'+x.row+'">Editar</button></td></tr>'}).join('');
+  document.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>editDia(+b.dataset.cd));
+}
+function editDia(row){
+  const x=cDays().find(d=>d.row===row);if(!x)return;
+  const fs=CF.filter(c=>C.h[c[0]]!=null);
+  dialog('Caixa do dia '+String(x.d.d).padStart(2,'0')+'/'+String(+$('c-mes').value+1).padStart(2,'0'),[...fs.map(c=>({id:'c'+C.h[c[0]],label:c[1]+' (R$)',type:'number',step:'0.01',value:x.r[C.h[c[0]]]?num(x.r[C.h[c[0]]]):''})),{html:'<p class="muted">Só os campos alterados são gravados. Totais e conferência continuam calculados pelas fórmulas da planilha.</p>'}],async v=>{
+    const fresh=await getV(ID.caixa,q(C.t)+'!A'+row+':Z'+row);const cur=fresh[0]||[];let n=0;
+    for(const c of fs){const i=C.h[c[0]],nv=v['c'+i];if(nv===''&&!cur[i])continue;const val=nv===''?'':num(nv);if(val!==''&&Math.abs(val-num(cur[i]))<0.005&&cur[i]!=='')continue;await putV(ID.caixa,q(C.t)+'!'+col(i)+row,[[val]]);n++}
+    await loadCaixa();return n?'Caixa do dia atualizado ('+n+' campo'+(n>1?'s':'')+').':'Nada foi alterado.';
+  });
+}
+
+/* ================= SAIDAS ================= */
+const S={tabs:null,cache:{}};
+async function sMonth(m,y){
+  const key=y+'-'+m;if(S.cache[key])return S.cache[key];
+  S.tabs=S.tabs||await tabs(ID.saidas);
+  const t=y===YEAR?monthTab(S.tabs.filter(x=>/20\d\d/.test(x.t)),m):null;
+  if(!t)return S.cache[key]={t:null,bol:[],fix:[],m,y};
+  const v=await getV(ID.saidas,q(t.t)+'!A1:H200');
+  const bol=[],fix=[];
+  for(let i=2;i<v.length;i++){const r=v[i]||[];
+    if(r[0]&&String(r[0]).trim()&&isNum(r[1])){const d=pdm(r[2]);bol.push({row:i+1,name:String(r[0]).trim(),val:num(r[1]),ds:r[2]||'',d:d?new Date(d.y||y,d.m,d.d):null,mes:m})}
+    if(i<16&&r[5]&&String(r[5]).trim()&&isNum(r[6])&&!/[a-z]{4}/i.test(String(r[6]).replace(/R\$/,'')))fix.push({name:String(r[5]).trim(),val:num(r[6]),ds:r[7]||''});
+  }
+  return S.cache[key]={t:t.t,bol,fix,m,y,top:num((v[0]||[])[1]),varT:num((v[1]||[])[1]),fixT:num((v[0]||[])[6])};
+}
+const sameDay=(a,b)=>a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+async function loadSaidas(){
+  const day=fromIso($('s-dia').value), tom=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+  $('s-day').innerHTML='<tr><td class="loading">Carregando boletos…</td></tr>';
+  try{
+    const A=await sMonth(day.getMonth(),day.getFullYear()), T=await sMonth(tom.getMonth(),tom.getFullYear()), M=await sMonth(CM,YEAR);
+    const amanha=T.bol.filter(b=>sameDay(b.d,tom)), tA=amanha.reduce((a,b)=>a+b.val,0);
+    $('s-alert').innerHTML=amanha.length?'<div class="alert"><h2>'+amanha.length+' boleto'+(amanha.length>1?'s vencem':' vence')+' amanhã ('+dm(tom)+') — '+R(tA)+'</h2><div class="scroll"><table><tbody>'+amanha.map(b=>'<tr><td>'+esc(b.name)+'</td><td class="n">'+R(b.val)+'</td></tr>').join('')+'</tbody></table></div></div>':'<div class="card"><b>Nenhum boleto vence amanhã ('+dm(tom)+').</b></div>';
+    const hoje=A.bol.filter(b=>sameDay(b.d,day)), tH=hoje.reduce((a,b)=>a+b.val,0);
+    $('s-dtitle').textContent='A pagar em '+dmy(day);
+    $('s-day').innerHTML=hoje.map(b=>'<tr><td>'+esc(b.name)+'</td><td class="n">'+R(b.val)+'</td><td>'+esc(b.ds)+'</td></tr>').join('')+(hoje.length?'<tr><td><b>Total do dia</b></td><td class="n"><b>'+R(tH)+'</b></td><td></td></tr>':'<tr><td colspan="3" class="muted">Nenhum boleto neste dia.</td></tr>');
+    const fixT=M.fix.reduce((a,b)=>a+b.val,0);
+    $('s-fix').innerHTML=M.fix.map(b=>'<tr><td>'+esc(b.name)+'</td><td class="n">'+R(b.val)+'</td><td>'+esc(b.ds)+'</td></tr>').join('')+'<tr><td><b>Total fixo</b></td><td class="n"><b>'+R(fixT)+'</b></td><td></td></tr>';
+    const rest=M.bol.filter(b=>b.d&&b.d>=new Date(now.getFullYear(),now.getMonth(),now.getDate())).reduce((a,b)=>a+b.val,0);
+    $('s-kpis').innerHTML='<div class="k hot"><small>A pagar no dia '+dm(day)+'</small><b>'+R(tH)+'</b></div><div class="k"><small>Boletos de '+MES[CM].toLowerCase()+'</small><b>'+R(M.bol.reduce((a,b)=>a+b.val,0))+'</b></div><div class="k acc"><small>Ainda a vencer no mês</small><b>'+R(rest)+'</b></div><div class="k"><small>Gastos fixos</small><b>'+R(fixT)+'</b></div>';
+    renderSList();
+  }catch(e){fail('s-alert',e);$('s-day').innerHTML=''}
+}
+async function renderSList(){
+  const s=norm($('s-q').value);let list;
+  if(s){$('s-list').innerHTML='<tr><td class="loading">Buscando em todos os meses…</td></tr>';
+    const ms=[];for(let m=0;m<12;m++)ms.push(await sMonth(m,YEAR));
+    list=ms.flatMap(x=>x.bol).filter(b=>norm(b.name).includes(s));$('s-ltitle').textContent='Busca: '+list.length+' boleto(s) — '+R(list.reduce((a,b)=>a+b.val,0));}
+  else{list=(await sMonth(CM,YEAR)).bol;$('s-ltitle').textContent='Boletos de '+MES[CM].toLowerCase()}
+  list=list.slice().sort((a,b)=>(a.d||0)-(b.d||0));
+  const td=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  $('s-list').innerHTML=list.map(b=>'<tr><td>'+esc(b.name)+'</td><td class="n">'+R(b.val)+'</td><td>'+esc(b.ds)+(b.d&&b.d<td?' <span class="muted">vencido/pago</span>':'')+'</td><td>'+MES[b.mes][0]+MES[b.mes].slice(1).toLowerCase()+'</td></tr>').join('')||'<tr><td colspan="4" class="muted">Nenhum boleto.</td></tr>';
+}
+function addBoleto(){
+  dialog('Inserir boleto',[{id:'n',label:'Boleto / fornecedor (ex.: ELETROLESTE 4X1)',req:1},{id:'v',label:'Valor (R$)',type:'number',step:'0.01',req:1},{id:'d',label:'Vencimento',type:'date',req:1,value:$('s-dia').value}],async v=>{
+    const d=fromIso(v.d),val=num(v.v);if(!(val>0))throw{user:'Informe um valor maior que zero.'};
+    delete S.cache[d.getFullYear()+'-'+d.getMonth()];const M=await sMonth(d.getMonth(),d.getFullYear());
+    if(!M.t)throw{user:'A planilha SAIDAS não tem aba de '+MES[d.getMonth()].toLowerCase()+' '+d.getFullYear()+'. Crie a aba e tente de novo.'};
+    const v2=await getV(ID.saidas,q(M.t)+'!A1:A200');let r=3;for(let i=2;i<v2.length;i++)if(String((v2[i]||[])[0]||'').trim())r=i+2;
+    await putV(ID.saidas,q(M.t)+'!A'+r+':C'+r,[[v.n.toUpperCase(),val,dmy(d)]]);
+    S.cache={};await loadSaidas();
+    return 'Boleto lançado em '+M.t+' (linha '+r+').'+(r>61?' Atenção: o total "VARIAVEIS" da planilha soma só até a linha 61.':'');
+  });
+}
+
+/* ================= PRODUTOS ================= */
+const P={tabs:[],items:[],loaded:false,loading:false};
+function parseTab(t,v){
+  const h=v[0]||[],starts=[];h.forEach((x,i)=>{if(i>0&&/COMPRA/.test(norm(x)))starts.push(i)});
+  if(!starts.length)return [];
+  const groups=starts.map((s,k)=>{const end=starts[k+1]??s+(starts[1]?starts[1]-starts[0]:5);const g={s,w:end-s};for(let i=s;i<end;i++){const n=norm(h[i]);if(/VENDA/.test(n))g.v=i;else if(/QUANT/.test(n))g.q=i;else if(/DATA/.test(n))g.d=i;else if(/LUCRO|SOBRA/.test(n))g.l=i}g.c=s;return g});
+  const last=groups[groups.length-1],w=last.w;
+  for(let k=1;k<12;k++){const off=w*k;const g={s:last.s+off,w,c:last.c+off};['v','q','d','l'].forEach(x=>{if(last[x]!=null)g[x]=last[x]+off});if(g.s+w>t.cols)break;groups.push(g)}
+  const out=[];
+  for(let r=1;r<v.length;r++){const row=v[r]||[];const name=String(row[0]||'').trim();if(!name)continue;
+    const buys=[];let y=2026,prev=null,lastG=-1;
+    groups.forEach((g,gi)=>{if(!isNum(row[g.c])&&!isNum(row[g.v]))return;lastG=gi;const pd=pdm(row[g.d]);let date=null;
+      if(pd&&pd.m>=0&&pd.m<12){if(pd.y)y=pd.y;date=new Date(y,pd.m,pd.d);if(prev&&date<prev){y++;date=new Date(y,pd.m,pd.d)}prev=date}
+      buys.push({gi,c:num(row[g.c]),v:num(row[g.v]),q:g.q!=null?num(row[g.q]):0,ds:row[g.d]||'',date})});
+    out.push({tab:t.t,row:r+1,name,buys,groups,lastG});
+  }
+  return out;
+}
+async function loadProdutos(){
+  if(P.loading)return;P.loading=true;$('p-prog').textContent='Lendo as abas da planilha Produtos…';
+  try{
+    P.tabs=await tabs(ID.prod);
+    $('p-cat').innerHTML='<option value="">Todas</option>'+P.tabs.map(t=>'<option>'+esc(t.t)+'</option>').join('');
+    P.items=[];let done=0;const queue=P.tabs.slice();
+    const work=async()=>{while(queue.length){const t=queue.shift();try{const v=await getV(ID.prod,q(t.t)+'!A1:'+col(Math.min(t.cols,60)-1)+Math.min(t.rows,1200));P.items.push(...parseTab(t,v))}catch(e){if(!done)throw e}done++;$('p-prog').textContent='Lendo abas: '+done+' de '+P.tabs.length+'…';renderProdutos()}};
+    await Promise.all([work(),work(),work(),work()]);
+    $('p-prog').textContent=P.items.filter(i=>i.buys.length).length+' produtos com compra em '+P.tabs.length+' categorias.';
+    P.loaded=true;renderProdutos();
+  }catch(e){fail('p-prog',e)}finally{P.loading=false}
+}
+const calc=b=>{const imp=b.v*TAX,liq=b.v-b.c-imp;return{imp,liq,mg:b.v?liq/b.v:0}};
+const gaps=it=>{const ds=it.buys.map(b=>b.date).filter(Boolean),g=[];for(let i=1;i<ds.length;i++)g.push(Math.round((ds[i]-ds[i-1])/864e5));return g};
+function renderProdutos(){
+  const s=norm($('p-q').value),cat=$('p-cat').value;
+  let list=P.items.filter(i=>(!cat||i.tab===cat)&&(!s||norm(i.name).includes(s))&&(i.buys.length||s));
+  const total=list.length;list=list.slice(0,300);
+  $('p-list').innerHTML=list.map((it,k)=>{const b=it.buys[it.buys.length-1];const g=gaps(it);
+    if(!b)return '<tr><td><b>'+esc(it.name)+'</b></td><td class="muted">'+esc(it.tab)+'</td><td colspan="6" class="muted">sem compra registrada</td><td><button class="s" data-pa="'+k+'">+ Compra</button></td></tr>';
+    const c=calc(b);return '<tr><td><b>'+esc(it.name)+'</b></td><td class="muted">'+esc(it.tab)+'</td><td class="n">'+R(b.c)+'</td><td class="n">'+R(b.v)+'</td><td class="n '+(c.liq<0?'neg':'pos')+'">'+R(c.liq)+'</td><td class="n">'+(c.mg*100).toFixed(0)+'%</td><td>'+esc(b.ds)+'</td><td class="n">'+(g.length?g[g.length-1]+' dias'+(g.length>1?' <span class="muted">(média '+Math.round(g.reduce((a,x)=>a+x,0)/g.length)+')</span>':''):'<span class="muted">1ª compra</span>')+'</td><td><button class="s" data-pd="'+k+'">Ver</button></td></tr>'}).join('')||'<tr><td colspan="9" class="muted">'+(P.loaded?'Nenhum produto encontrado.':'Carregando…')+'</td></tr>';
+  $('p-more').textContent=total>300?'Mostrando 300 de '+total+'. Use a busca ou a categoria para filtrar.':'';
+  document.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>detail(list[+b.dataset.pd]));
+  document.querySelectorAll('[data-pa]').forEach(b=>b.onclick=()=>addCompra(list[+b.dataset.pa]));
+}
+function detail(it){
+  const g=gaps(it);
+  const rows=it.buys.map((b,i)=>{const c=calc(b);return '<tr><td>'+esc(b.ds)+'</td><td class="n">'+(i&&g[i-1]!=null?g[i-1]+' d':'—')+'</td><td class="n">'+R(b.c)+'</td><td class="n">'+R(b.v)+'</td><td class="n">'+b.q+'</td><td class="n">'+R(c.imp)+'</td><td class="n '+(c.liq<0?'neg':'pos')+'">'+R(c.liq)+'</td><td><button class="s" type="button" data-eb="'+i+'">Editar</button></td></tr>'}).join('');
+  const f=$('dlg-f');
+  f.innerHTML='<h2>'+esc(it.name)+'</h2><p class="muted">'+esc(it.tab)+(g.length?' · média de '+Math.round(g.reduce((a,x)=>a+x,0)/g.length)+' dias entre compras':'')+'</p><div class="scroll"><table class="stack"><thead><tr><th>Data</th><th class="n">Intervalo</th><th class="n">Compra</th><th class="n">Venda</th><th class="n">Qtd</th><th class="n">Imposto 8%</th><th class="n">Lucro líq. un.</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="acts"><button type="button" id="d-x">Fechar</button><button class="p" type="button" id="d-add">+ Nova compra</button></div>';
+  $('d-x').onclick=()=>$('dlg').close();$('d-add').onclick=()=>{$('dlg').close();addCompra(it)};
+  f.querySelectorAll('[data-eb]').forEach(b=>b.onclick=()=>{$('dlg').close();editCompra(it,it.buys[+b.dataset.eb])});
+  f.onsubmit=e=>e.preventDefault();$('dlg').showModal();
+}
+async function writeGroup(it,g,c,v,qt,dt){
+  const tb=P.tabs.find(t=>t.t===it.tab);if(g.s+g.w>tb.cols)throw{user:'Não há mais colunas livres nesta linha da aba '+it.tab+'. Adicione colunas na planilha.'};
+  const T=q(it.tab),r=it.row;
+  await putV(ID.prod,T+'!'+col(g.c)+r,[[c]]);await putV(ID.prod,T+'!'+col(g.v)+r,[[v]]);
+  if(g.q!=null&&qt!=null)await putV(ID.prod,T+'!'+col(g.q)+r,[[qt]]);
+  if(g.d!=null&&dt)await putV(ID.prod,T+'!'+col(g.d)+r,[[dt]]);
+  if(g.l!=null)await putV(ID.prod,T+'!'+col(g.l)+r,[['='+col(g.v)+r+'-'+col(g.c)+r]]);
+}
+async function refreshTab(name){const t=P.tabs.find(x=>x.t===name);const v=await getV(ID.prod,q(t.t)+'!A1:'+col(Math.min(t.cols,60)-1)+Math.min(t.rows,1200));P.items=P.items.filter(i=>i.tab!==name).concat(parseTab(t,v));renderProdutos();if($('p-sumbox').innerHTML)somatoria(true)}
+function addCompra(it){
+  const b=it.buys[it.buys.length-1];
+  dialog('Nova compra — '+it.name,[{id:'c',label:'Preço de compra (R$)',type:'number',step:'0.01',req:1,value:b?b.c:''},{id:'v',label:'Preço de venda (R$)',type:'number',step:'0.01',req:1,value:b?b.v:''},{id:'q',label:'Quantidade',type:'number',step:'1',req:1},{id:'d',label:'Data da compra',type:'date',req:1,value:iso(new Date())}],async v=>{
+    const g=it.groups[it.lastG+1];if(!g)throw{user:'Sem espaço para nova compra nesta linha.'};
+    await writeGroup(it,g,num(v.c),num(v.v),num(v.q),dmy(fromIso(v.d)));await refreshTab(it.tab);
+    const c=calc({c:num(v.c),v:num(v.v)});return 'Compra registrada. Lucro líquido por unidade: '+R(c.liq)+'.';
+  });
+}
+function editCompra(it,b){
+  dialog('Editar compra de '+b.ds+' — '+it.name,[{id:'c',label:'Preço de compra (R$)',type:'number',step:'0.01',value:b.c},{id:'v',label:'Preço de venda (R$)',type:'number',step:'0.01',value:b.v},{id:'q',label:'Quantidade',type:'number',step:'1',value:b.q}],async v=>{
+    const g=it.groups[b.gi];await writeGroup(it,g,num(v.c),num(v.v),v.q===''?null:num(v.q),null);await refreshTab(it.tab);return 'Compra atualizada.';
+  });
+}
+function newProduto(){
+  if(!P.tabs.length){toast('Aguarde as abas carregarem.');return}
+  dialog('Novo produto',[{html:'<label><span>Categoria (aba)</span><select id="d-t">'+P.tabs.map(t=>'<option'+(t.t===$('p-cat').value?' selected':'')+'>'+esc(t.t)+'</option>').join('')+'</select></label>'},{id:'n',label:'Nome do produto',req:1},{id:'c',label:'Preço de compra (R$)',type:'number',step:'0.01',req:1},{id:'v',label:'Preço de venda (R$)',type:'number',step:'0.01',req:1},{id:'q',label:'Quantidade',type:'number',step:'1',req:1},{id:'d',label:'Data da compra',type:'date',req:1,value:iso(new Date())}],async v=>{
+    const tn=$('d-t').value,t=P.tabs.find(x=>x.t===tn);
+    const col0=await getV(ID.prod,q(tn)+'!A1:A'+t.rows);let r=2;for(let i=1;i<col0.length;i++)if(String((col0[i]||[])[0]||'').trim())r=i+2;
+    const any=P.items.find(i=>i.tab===tn);if(!any)throw{user:'Não consegui ler o cabeçalho desta aba.'};
+    await putV(ID.prod,q(tn)+'!A'+r,[[v.n.toUpperCase()]]);
+    await writeGroup({tab:tn,row:r},any.groups[0],num(v.c),num(v.v),num(v.q),dmy(fromIso(v.d)));
+    await refreshTab(tn);return 'Produto cadastrado em '+tn+' (linha '+r+').';
+  });
+}
+function somatoria(keep){
+  const box=$('p-sumbox');if(box.innerHTML&&!keep){box.innerHTML='';return}
+  const by={};let C=0,V=0,L=0;
+  P.items.forEach(it=>{const b=it.buys[it.buys.length-1];if(!b)return;const qn=b.q||0,c=b.c*qn,v=b.v*qn,l=calc(b).liq*qn;C+=c;V+=v;L+=l;const x=by[it.tab]||(by[it.tab]={c:0,v:0,l:0,n:0});x.c+=c;x.v+=v;x.l+=l;x.n++});
+  const arr=Object.entries(by).sort((a,b)=>b[1].v-a[1].v),mx=arr[0]?.[1].v||1;
+  box.innerHTML='<div class="card"><h2>Somatória pela última compra de cada produto</h2><p class="muted">Compra × quantidade e venda × quantidade da compra mais recente. Lucro já descontando 8% de imposto.</p><div class="kpis"><div class="k"><small>Total de compra</small><b>'+R(C)+'</b></div><div class="k hot"><small>Total de venda</small><b>'+R(V)+'</b></div><div class="k"><small>Imposto 8%</small><b>'+R(V*TAX)+'</b></div><div class="k acc"><small>Lucro líquido</small><b>'+R(L)+'</b><small>margem '+(V?(L/V*100).toFixed(1):0)+'%</small></div></div><div class="scroll"><table class="stack"><thead><tr><th>Categoria</th><th class="n">Produtos</th><th class="n">Compra</th><th class="n">Venda</th><th class="n">Lucro líq.</th><th style="width:28%">Venda</th></tr></thead><tbody>'+arr.map(([t,x])=>'<tr><td>'+esc(t)+'</td><td class="n">'+x.n+'</td><td class="n">'+R(x.c)+'</td><td class="n">'+R(x.v)+'</td><td class="n '+(x.l<0?'neg':'pos')+'">'+R(x.l)+'</td><td><div class="bar" style="width:'+(x.v/mx*100).toFixed(1)+'%"></div></td></tr>').join('')+'</tbody></table></div></div>';
+}
+
+/* ---------- navegação ---------- */
+const loaded={};
+function show(){
+  let v=(location.hash||'#fiado').slice(1);if(!['fiado','caixa','saidas','produtos'].includes(v))v='fiado';
+  document.querySelectorAll('section.v').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  if(mcp&&!loaded[v]){loaded[v]=1;({fiado:loadFiado,caixa:loadCaixa,saidas:loadSaidas,produtos:loadProdutos})[v]()}
+}
+monthOpts('f-mes');monthOpts('c-mes');$('s-dia').value=iso(now);
+$('f-mes').onchange=renderFiado;$('f-q').oninput=searchFiado;$('f-add').onclick=addFiado;
+$('c-mes').onchange=loadCaixa;$('c-hoje').onclick=()=>{if(+$('c-mes').value!==CM){$('c-mes').value=CM;loadCaixa().then(()=>{const d=cDays().find(x=>x.d.d===now.getDate());d&&editDia(d.row)})}else{const d=cDays().find(x=>x.d.d===now.getDate());d?editDia(d.row):toast('Não encontrei a linha de hoje na aba.')}};
+$('s-dia').onchange=loadSaidas;let st;$('s-q').oninput=()=>{clearTimeout(st);st=setTimeout(renderSList,350)};$('s-add').onclick=addBoleto;
+let pt;$('p-q').oninput=()=>{clearTimeout(pt);pt=setTimeout(renderProdutos,200)};$('p-cat').onchange=renderProdutos;$('p-sum').onclick=()=>somatoria();$('p-new').onclick=newProduto;
+addEventListener('hashchange',show);show();
+(async()=>{
+  try{mcp=await window.claude?.use?.('mcp')}catch{mcp=null}
+  if(!mcp){status('<b>Sem conexão.</b> Abra esta página no Claude, com o Google Sheets conectado, para ler e gravar as planilhas.');return}
+  status('<b>Conectado</b> às planilhas Caixa 2026, Saídas 2026, Produtos e Fiados. Tudo que você grava aqui vai direto para elas.');
+  show();
+})();
+}
+</script>
+</body>
+</html>

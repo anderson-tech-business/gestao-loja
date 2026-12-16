@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { boletosAmanha, intervalosCompras, lucroLiquido, margem, parcela, resumoCaixa, somatoriaUltimaCompra, totaisDia } from "./calculos";
+import { brl, dataBR, hojeISO, lerValor, limitesMes, somarDias } from "./formato";
+import { normalizar } from "./normalizar";
+
+describe("lucro líquido com 8% de imposto", () => {
+  it("venda − compra − 8% da venda", () => {
+    // LUVA 3/4 KRONA: compra 8,70 venda 17,50 → 17,50 − 8,70 − 1,40 = 7,40
+    expect(lucroLiquido(8.7, 17.5)).toBe(7.4);
+    expect(margem(8.7, 17.5)).toBe(42.3);
+  });
+  it("aceita alíquota configurável", () => {
+    expect(lucroLiquido(10, 20, 0.1)).toBe(8);
+  });
+  it("margem negativa e venda zero", () => {
+    expect(lucroLiquido(39.15, 5)).toBe(-34.55);
+    expect(margem(10, 0)).toBeNull();
+  });
+});
+
+describe("dias entre compras", () => {
+  it("último intervalo e média, independente da ordem", () => {
+    const r = intervalosCompras(["2026-05-15", "2026-11-19", "2026-08-01"]);
+    expect(r.intervalos).toEqual([78, 110]);
+    expect(r.ultimo).toBe(110);
+    expect(r.media).toBe(94);
+  });
+  it("uma compra só não tem intervalo", () => {
+    expect(intervalosCompras(["2026-05-15"])).toEqual({ ultimo: null, media: null, intervalos: [] });
+  });
+});
+
+describe("somatória pela última compra", () => {
+  const compras = [
+    { produtoId: 1, categoria: "HIDRAULICA", id: 1, data: "2026-05-15", compra: 8, venda: 15, quantidade: 10 },
+    { produtoId: 1, categoria: "HIDRAULICA", id: 2, data: "2026-11-19", compra: 8.7, venda: 17.5, quantidade: 12 },
+    { produtoId: 2, categoria: "HIDRAULICA", id: 3, data: "2026-05-15", compra: 7.57, venda: 12, quantidade: 10 },
+    { produtoId: 3, categoria: "ELETRICA", id: 4, data: "2026-06-01", compra: 10, venda: 20, quantidade: 2 },
+  ];
+  it("usa só a compra mais recente de cada produto", () => {
+    const { total, porCategoria } = somatoriaUltimaCompra(compras);
+    // P1: 8,70×12=104,40 / 17,50×12=210,00 · P2: 75,70 / 120,00 · P3: 20 / 40
+    expect(total.produtos).toBe(3);
+    expect(total.compra).toBe(200.1);
+    expect(total.venda).toBe(370);
+    expect(total.imposto).toBe(29.6);
+    expect(total.lucro).toBe(140.3);
+    expect(porCategoria.get("HIDRAULICA")?.venda).toBe(330);
+    expect(porCategoria.get("ELETRICA")?.lucro).toBe(16.8);
+  });
+  it("empate de data: vence o lançamento mais novo", () => {
+    const r = somatoriaUltimaCompra([
+      { produtoId: 9, categoria: "X", id: 1, data: "2026-01-01", compra: 1, venda: 2, quantidade: 1 },
+      { produtoId: 9, categoria: "X", id: 5, data: "2026-01-01", compra: 3, venda: 4, quantidade: 1 },
+    ]);
+    expect(r.total.compra).toBe(3);
+  });
+});
+
+describe("totais de caixa", () => {
+  // 01/01/2026 da planilha: dinheiro 104,75 cartão 124,40 pix 47 sistema 276,90 pg fiado 62,20
+  const dia = { data: "2026-01-01", dinheiro: 104.75, cartao: 124.4, pix: 47, saida: 0, sistema: 276.9, pg_fiado: 62.2, sangria: 200 };
+  it("total do dia, total entrada e conferência batem com a planilha", () => {
+    expect(totaisDia(dia)).toEqual({ totalDia: 276.15, totalEntrada: 338.35, conferencia: -0.75 });
+  });
+  it("resumo do mês com saldo acumulado", () => {
+    const r = resumoCaixa([
+      { ...dia, data: "2026-01-02", dinheiro: 100, cartao: 0, pix: 0, pg_fiado: 0, saida: 30, sangria: 10 },
+      dia,
+    ]);
+    expect(r.linhas.map((l) => l.data)).toEqual(["2026-01-01", "2026-01-02"]);
+    expect(r.linhas.map((l) => l.acumulado)).toEqual([338.35, 408.35]);
+    expect(r.entradas).toBe(438.35);
+    expect(r.saidas).toBe(30);
+    expect(r.saldo).toBe(408.35);
+    expect(r.sangrias).toBe(210);
+    expect(r.mediaDia).toBe(219.18);
+  });
+});
+
+describe("boletos de amanhã", () => {
+  const b = [
+    { id: 1, descricao: "TAMBASA 5X4", valor: 913.8, vencimento: "2026-12-17", pago: false },
+    { id: 2, descricao: "PAGO", valor: 1, vencimento: "2026-12-17", pago: true },
+    { id: 3, descricao: "HOJE", valor: 1, vencimento: "2026-12-16", pago: false },
+    { id: 4, descricao: "VIRADA", valor: 1, vencimento: "2027-01-01", pago: false },
+  ];
+  it("só não pagos com vencimento = hoje + 1", () => {
+    expect(boletosAmanha(b, "2026-12-16").map((x) => x.id)).toEqual([1]);
+    expect(boletosAmanha(b, "2026-12-31").map((x) => x.id)).toEqual([4]);
+  });
+  it("hoje é calculado no fuso de São Paulo", () => {
+    // 02:30 UTC de 17/12 ainda é 16/12 em São Paulo (UTC−3)
+    expect(hojeISO(new Date("2026-12-17T02:30:00Z"))).toBe("2026-12-16");
+    expect(somarDias("2026-02-28", 1)).toBe("2026-03-01");
+  });
+  it("lê parcela da descrição", () => {
+    expect(parcela("ELETROLESTE 4X1")).toEqual({ parcela: 1, total: 4 });
+    expect(parcela("CIMENTO")).toBeNull();
+  });
+});
+
+describe("formatos pt-BR", () => {
+  it("moeda, datas e leitura de valores", () => {
+    expect(brl(1234.56)).toBe("R$ 1.234,56");
+    expect(dataBR("2026-12-16")).toBe("16/12/2026");
+    expect(lerValor("1.234,56")).toBe(1234.56);
+    expect(lerValor("(104,15)")).toBe(-104.15);
+    expect(lerValor("12.5")).toBe(12.5);
+    expect(lerValor("abc")).toBeNull();
+    expect(limitesMes("2026-02")).toEqual({ inicio: "2026-02-01", fim: "2026-02-28" });
+  });
+  it("normaliza nomes como o banco", () => {
+    expect(normalizar("  moça   sorvete ")).toBe("MOCA SORVETE");
+    expect(normalizar("Açougue")).toBe("ACOUGUE");
+  });
+});

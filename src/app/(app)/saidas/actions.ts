@@ -1,0 +1,105 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { erroBanco, falha, sucesso, validar, zData, zId, zTexto, zValor, type Estado } from "@/lib/acao";
+import { exigirUsuario } from "@/lib/supabase/server";
+import { brl, hojeISO, limitesMes } from "@/lib/formato";
+
+const atualizar = () => { revalidatePath("/saidas", "layout"); revalidatePath("/", "layout"); };
+
+const schemaBoleto = z.object({
+  id: zId.optional().or(z.literal("").transform(() => undefined)),
+  descricao: zTexto("a descrição", 200),
+  valor: zValor({ min: 0.01 }),
+  vencimento: zData,
+  pago: z.string().optional(),
+});
+
+export async function salvarBoleto(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(schemaBoleto, fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirUsuario();
+  const pago = v.dados.pago === "on";
+  const linha = { descricao: v.dados.descricao.replace(/\s+/g, " "), valor: v.dados.valor, vencimento: v.dados.vencimento, pago, pago_em: pago ? hojeISO() : null };
+  const { error } = v.dados.id
+    ? await sb.from("boletos").update(linha).eq("id", v.dados.id)
+    : await sb.from("boletos").insert(linha);
+  if (error) return falha(erroBanco(error));
+  atualizar();
+  return sucesso(v.dados.id ? "Boleto atualizado." : `Boleto de ${brl(v.dados.valor)} inserido.`);
+}
+
+export async function alternarPagoBoleto(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ id: zId, pago: z.enum(["0", "1"]) }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirUsuario();
+  const pago = v.dados.pago === "1";
+  const { error } = await sb.from("boletos").update({ pago, pago_em: pago ? hojeISO() : null }).eq("id", v.dados.id);
+  if (error) return falha(erroBanco(error));
+  atualizar();
+  return sucesso(pago ? "Marcado como pago." : "Marcado como não pago.");
+}
+
+export async function excluirBoleto(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ id: zId }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirUsuario();
+  const { error } = await sb.from("boletos").delete().eq("id", v.dados.id);
+  if (error) return falha(erroBanco(error));
+  atualizar();
+  return sucesso("Boleto excluído.");
+}
+
+// ---------------------------------------------------------------- gastos fixos
+const schemaFixo = z.object({
+  id: zId.optional().or(z.literal("").transform(() => undefined)),
+  descricao: zTexto("a descrição", 120),
+  valor: zValor(),
+  dia_vencimento: z.coerce.number().int().min(1, "Dia entre 1 e 31").max(31, "Dia entre 1 e 31"),
+  ativo: z.string().optional(),
+});
+
+export async function salvarGastoFixo(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(schemaFixo, fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirUsuario();
+  const linha = { descricao: v.dados.descricao, valor: v.dados.valor, dia_vencimento: v.dados.dia_vencimento, ativo: v.dados.id ? v.dados.ativo === "on" : true };
+  const { error } = v.dados.id
+    ? await sb.from("gastos_fixos").update(linha).eq("id", v.dados.id)
+    : await sb.from("gastos_fixos").insert(linha);
+  if (error) return falha(erroBanco(error));
+  atualizar();
+  return sucesso("Gasto fixo salvo.");
+}
+
+/** Cria os lançamentos do mês a partir do cadastro (ativos), sem duplicar. */
+export async function gerarFixosMes(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/) }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirUsuario();
+  const { data: fixos, error } = await sb.from("gastos_fixos").select("id, valor, dia_vencimento").eq("ativo", true);
+  if (error) return falha(erroBanco(error));
+  const { fim } = limitesMes(v.dados.mes);
+  const ultimoDia = Number(fim.slice(8));
+  const linhas = (fixos ?? []).map((f) => ({
+    gasto_fixo_id: f.id, mes: `${v.dados.mes}-01`, valor: f.valor,
+    vencimento: `${v.dados.mes}-${String(Math.min(f.dia_vencimento, ultimoDia)).padStart(2, "0")}`,
+  }));
+  const r = await sb.from("gastos_fixos_mes").upsert(linhas, { onConflict: "gasto_fixo_id,mes", ignoreDuplicates: true });
+  if (r.error) return falha(erroBanco(r.error));
+  atualizar();
+  return sucesso(`${linhas.length} gastos fixos lançados no mês.`);
+}
+
+export async function salvarFixoMes(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ id: zId, valor: zValor(), pago: z.enum(["0", "1"]).optional() }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirUsuario();
+  const mudar: { valor: number; pago?: boolean } = { valor: v.dados.valor };
+  if (v.dados.pago) mudar.pago = v.dados.pago === "1";
+  const { error } = await sb.from("gastos_fixos_mes").update(mudar).eq("id", v.dados.id);
+  if (error) return falha(erroBanco(error));
+  atualizar();
+  return sucesso("Atualizado.");
+}

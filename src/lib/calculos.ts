@@ -1,0 +1,114 @@
+// Regras de negócio puras (testadas em calculos.test.ts).
+import { diasEntre, somarDias } from "./formato";
+
+export const ALIQUOTA_PADRAO = 0.08;
+
+const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+
+// ---------------------------------------------------------------- produtos
+/** Lucro líquido unitário = venda − compra − alíquota × venda. */
+export function lucroLiquido(compra: number, venda: number, aliquota = ALIQUOTA_PADRAO): number {
+  return r2(venda - compra - venda * aliquota);
+}
+
+/** Margem líquida em % sobre a venda (null se venda = 0). */
+export function margem(compra: number, venda: number, aliquota = ALIQUOTA_PADRAO): number | null {
+  if (!venda) return null;
+  return Math.round(((venda - compra - venda * aliquota) / venda) * 1000) / 10;
+}
+
+/** Intervalos (dias) entre compras ordenadas por data: último e média. */
+export function intervalosCompras(datas: string[]): { ultimo: number | null; media: number | null; intervalos: number[] } {
+  const ord = [...datas].sort();
+  const intervalos = ord.slice(1).map((d, i) => diasEntre(ord[i], d));
+  if (!intervalos.length) return { ultimo: null, media: null, intervalos };
+  const media = Math.round((intervalos.reduce((a, b) => a + b, 0) / intervalos.length) * 10) / 10;
+  return { ultimo: intervalos[intervalos.length - 1], media, intervalos };
+}
+
+export type Compra = { produtoId: number; categoria: string; data: string; id: number; compra: number; venda: number; quantidade: number };
+
+/** Somatória pela última compra de cada produto (total e por categoria). */
+export function somatoriaUltimaCompra(compras: Compra[], aliquota = ALIQUOTA_PADRAO) {
+  const ultima = new Map<number, Compra>();
+  for (const c of compras) {
+    const u = ultima.get(c.produtoId);
+    if (!u || c.data > u.data || (c.data === u.data && c.id > u.id)) ultima.set(c.produtoId, c);
+  }
+  const vazio = () => ({ produtos: 0, compra: 0, venda: 0, imposto: 0, lucro: 0 });
+  const total = vazio();
+  const porCategoria = new Map<string, ReturnType<typeof vazio>>();
+  for (const c of ultima.values()) {
+    const cat = porCategoria.get(c.categoria) ?? vazio();
+    const compra = c.compra * c.quantidade;
+    const venda = c.venda * c.quantidade;
+    const imposto = venda * aliquota;
+    for (const t of [total, cat]) {
+      t.produtos += 1;
+      t.compra += compra;
+      t.venda += venda;
+      t.imposto += imposto;
+      t.lucro += venda - compra - imposto;
+    }
+    porCategoria.set(c.categoria, cat);
+  }
+  const arred = (t: ReturnType<typeof vazio>) => ({ ...t, compra: r2(t.compra), venda: r2(t.venda), imposto: r2(t.imposto), lucro: r2(t.lucro) });
+  return { total: arred(total), porCategoria: new Map([...porCategoria].map(([k, v]) => [k, arred(v)])) };
+}
+
+// ---------------------------------------------------------------- caixa
+export type DiaCaixa = {
+  data: string;
+  abertura?: number; dinheiro: number; cartao: number; pix: number; fiado?: number;
+  saida: number; sistema: number; pg_fiado: number; sangria: number;
+};
+
+export function totaisDia(d: DiaCaixa) {
+  const totalDia = r2(d.dinheiro + d.cartao + d.pix);
+  return { totalDia, totalEntrada: r2(totalDia + d.pg_fiado), conferencia: r2(totalDia - d.sistema) };
+}
+
+/** Resumo do mês com saldo acumulado dia a dia. */
+export function resumoCaixa(dias: DiaCaixa[]) {
+  const ord = [...dias].sort((a, b) => a.data.localeCompare(b.data));
+  let acumulado = 0;
+  let entradas = 0, saidas = 0, sangrias = 0;
+  const linhas = ord.map((d) => {
+    const t = totaisDia(d);
+    entradas += t.totalEntrada;
+    saidas += d.saida;
+    sangrias += d.sangria;
+    acumulado += t.totalEntrada - d.saida;
+    return { ...d, ...t, saldoDia: r2(t.totalEntrada - d.saida), acumulado: r2(acumulado) };
+  });
+  return {
+    linhas,
+    entradas: r2(entradas),
+    saidas: r2(saidas),
+    saldo: r2(entradas - saidas),
+    sangrias: r2(sangrias),
+    mediaDia: linhas.length ? r2(entradas / linhas.length) : 0,
+  };
+}
+
+// ---------------------------------------------------------------- saídas
+export type Boleto = { id: number; descricao: string; valor: number; vencimento: string; pago: boolean };
+
+/** Boletos não pagos que vencem amanhã (hoje em SP + 1). */
+export function boletosAmanha<T extends Boleto>(boletos: T[], hoje: string): T[] {
+  const amanha = somarDias(hoje, 1);
+  return boletos.filter((b) => !b.pago && b.vencimento === amanha);
+}
+
+/** Interpreta "ELETROLESTE 4X1" → parcela 1 de 4. */
+export function parcela(descricao: string): { parcela: number; total: number } | null {
+  const m = /(\d{1,2})\s*X\s*(\d{1,2})\s*$/i.exec(descricao.trim());
+  if (!m) return null;
+  const total = Number(m[1]);
+  const p = Number(m[2]);
+  return p >= 1 && p <= total ? { parcela: p, total } : null;
+}
+
+export function soma<T>(itens: T[], f: (x: T) => number): number {
+  return r2(itens.reduce((a, x) => a + Number(f(x) || 0), 0));
+}

@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# dados da loja (privados) e saída da importação
+/planilhas/
+/scripts/saida/
+__pycache__/
+.venv/
+!.env.example

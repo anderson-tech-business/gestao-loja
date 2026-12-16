@@ -1,0 +1,106 @@
+import Link from "next/link";
+import { Abrir, Cartao, Kpi, Kpis, Titulo, Vazio, inputCls } from "@/components/ui";
+import { brl, dataBR, dec, hojeISO, num, texto } from "@/lib/formato";
+import { padraoBusca } from "@/lib/normalizar";
+import { exigirUsuario } from "@/lib/supabase/server";
+import { FormAliquota, FormNovoProduto } from "./forms";
+
+const LIMITE = 150;
+
+export default async function ProdutosPage({ searchParams }: PageProps<"/produtos">) {
+  const sp = await searchParams;
+  const q = texto(sp.q);
+  const cat = Number(texto(sp.cat)) || 0;
+  const soma = texto(sp.soma) === "1";
+  const { sb } = await exigirUsuario();
+
+  let consulta = sb.from("v_produto_ultima_compra")
+    .select("produto_id, nome, categoria, data, preco_compra, preco_venda, quantidade, lucro_liquido_unit, margem_pct, dias_ultimo_intervalo, media_dias_entre_compras", { count: "exact" })
+    .order("nome").limit(LIMITE);
+  if (q) consulta = consulta.ilike("nome_normalizado", padraoBusca(q));
+  if (cat) consulta = consulta.eq("categoria_id", cat);
+
+  const [{ data: produtos, count }, { data: categorias }, somatoria, { data: cfg }] = await Promise.all([
+    consulta,
+    sb.from("categorias").select("id, nome").order("nome"),
+    soma ? sb.from("v_produtos_somatoria").select("*").order("total_venda", { ascending: false }) : null,
+    sb.from("configuracoes").select("valor").eq("chave", "aliquota_imposto").maybeSingle(),
+  ]);
+  const aliquota = Number(cfg?.valor ?? 0.08);
+  const linhasSoma = (somatoria?.data ?? []).filter((s) => !cat || s.categoria_id === cat);
+  const t = linhasSoma.reduce((a, s) => ({ c: a.c + Number(s.total_compra), v: a.v + Number(s.total_venda), i: a.i + Number(s.imposto), l: a.l + Number(s.lucro_liquido) }), { c: 0, v: 0, i: 0, l: 0 });
+  const maxVenda = Math.max(1, ...linhasSoma.map((s) => Number(s.total_venda)));
+  const params = (extra: Record<string, string>) => `/produtos?${new URLSearchParams({ ...(q && { q }), ...(cat && { cat: String(cat) }), ...extra })}`;
+
+  return (
+    <>
+      <Titulo acao={<Link href={soma ? params({}) : params({ soma: "1" })} className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm">{soma ? "Ocultar somatória" : "Somatória"}</Link>}>Produtos</Titulo>
+
+      <form action="/produtos" className="grid gap-2 sm:grid-cols-[1fr_220px_auto]">
+        <input name="q" defaultValue={q} placeholder="Buscar produto (ex.: luva 3/4)" className={inputCls} aria-label="Buscar produto" />
+        <select name="cat" defaultValue={cat || ""} className={inputCls} aria-label="Categoria">
+          <option value="">Todas as categorias</option>
+          {(categorias ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+        </select>
+        {soma && <input type="hidden" name="soma" value="1" />}
+        <button className="min-h-10 rounded-lg bg-stone-800 px-4 text-sm font-medium text-white">Filtrar</button>
+      </form>
+
+      {soma && (
+        <Cartao titulo="Somatória pela última compra de cada produto">
+          <p className="mb-3 text-xs text-stone-500">Compra × quantidade e venda × quantidade da compra mais recente. Lucro líquido já desconta {dec(aliquota * 100)}% de imposto sobre a venda.</p>
+          <Kpis>
+            <Kpi rotulo="Total de compra" valor={brl(t.c)} />
+            <Kpi rotulo="Total de venda" valor={brl(t.v)} />
+            <Kpi rotulo={`Imposto ${dec(aliquota * 100)}%`} valor={brl(t.i)} />
+            <Kpi rotulo="Lucro líquido" valor={brl(t.l)} detalhe={`margem ${t.v ? dec((t.l / t.v) * 100) : "0"}%`} tom="pos" />
+          </Kpis>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead className="text-left text-xs text-stone-500"><tr><th className="py-2">Categoria</th><th className="n">Produtos</th><th className="n">Compra</th><th className="n">Venda</th><th className="n">Lucro líq.</th><th className="w-1/4" /></tr></thead>
+              <tbody className="divide-y divide-stone-100">
+                {linhasSoma.map((s) => (
+                  <tr key={s.categoria_id}>
+                    <td className="py-2"><Link href={params({ cat: String(s.categoria_id), soma: "1" })} className="hover:underline">{s.categoria}</Link></td>
+                    <td className="n">{s.produtos}</td><td className="n">{num(s.total_compra)}</td><td className="n">{num(s.total_venda)}</td>
+                    <td className={`n ${Number(s.lucro_liquido) < 0 ? "text-red-700" : "text-emerald-700"}`}>{num(s.lucro_liquido)}</td>
+                    <td className="pl-2"><div className="h-2 rounded bg-emerald-600/70" style={{ width: `${(Number(s.total_venda) / maxVenda) * 100}%` }} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3 max-w-xs"><FormAliquota atual={aliquota} /></div>
+        </Cartao>
+      )}
+
+      <Abrir rotulo="+ Novo produto"><FormNovoProduto categorias={categorias ?? []} categoriaAtual={cat || undefined} hoje={hojeISO()} /></Abrir>
+
+      <Cartao titulo={`${count ?? 0} produto(s)${(count ?? 0) > LIMITE ? ` — mostrando ${LIMITE}, refine a busca` : ""}`}>
+        {(produtos ?? []).length === 0 ? <Vazio>Nenhum produto encontrado.</Vazio> : (
+          <ul className="divide-y divide-stone-100">
+            {(produtos ?? []).map((p) => (
+              <li key={p.produto_id}>
+                <Link href={`/produtos/${p.produto_id}`} className="grid gap-1 py-2 text-sm hover:bg-stone-50 sm:grid-cols-[1fr_auto]">
+                  <span>
+                    <span className="font-medium">{p.nome}</span>
+                    <span className="block text-xs text-stone-500">{p.categoria}{p.data && ` · última compra ${dataBR(p.data)}`}
+                      {p.dias_ultimo_intervalo != null && ` · ${p.dias_ultimo_intervalo} dias desde a anterior`}
+                      {p.media_dias_entre_compras != null && ` · média ${dec(p.media_dias_entre_compras)} dias`}</span>
+                  </span>
+                  {p.data ? (
+                    <span className="flex gap-3 text-xs tabular-nums sm:text-right">
+                      <span>compra <b>{num(p.preco_compra)}</b></span>
+                      <span>venda <b>{num(p.preco_venda)}</b></span>
+                      <span className={Number(p.lucro_liquido_unit) < 0 ? "text-red-700" : "text-emerald-700"}>lucro <b>{num(p.lucro_liquido_unit)}</b> ({dec(p.margem_pct)}%)</span>
+                    </span>
+                  ) : <span className="text-xs text-stone-400">sem compras</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Cartao>
+    </>
+  );
+}
