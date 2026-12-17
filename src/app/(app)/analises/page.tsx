@@ -65,19 +65,12 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
     rotulo: rot(m), atual: m.vendas, anterior: porMes.get(deslocarMes(m.mes, -12))?.vendas ?? null,
   }));
 
-  const ult = porMes.get(fechado);
-  const ant = porMes.get(deslocarMes(fechado, -1));
-  const anoPassado = porMes.get(deslocarMes(fechado, -12));
+  const ult = porMes.get(mesAtual);
+  const ant = porMes.get(deslocarMes(mesAtual, -1));
+  const anoPassado = porMes.get(deslocarMes(mesAtual, -12));
   // Despesas, lucro e margem só se comparam com meses que já tinham boletos/gastos fixos lançados.
   const temDespesas = (m?: MesCalculado) => (m && m.boletos + m.fixos > 0 ? m : undefined);
   const SO_COM_DESPESAS = new Set(["despesas", "lucro", "margem", "boletos", "fixos"]);
-
-  // Acumulado do ano (jan até o último mês fechado) contra o mesmo período do ano passado.
-  const anoCorr = fechado.slice(0, 4);
-  const acumula = (ano: string, ate: string) => todos.filter((m) => m.mes.startsWith(ano) && m.mes.slice(5) <= ate)
-    .reduce((a, m) => ({ vendas: a.vendas + m.vendas, despesas: a.despesas + m.despesas, lucro: a.lucro + m.lucro }), { vendas: 0, despesas: 0, lucro: 0 });
-  const acAtual = acumula(anoCorr, fechado.slice(5));
-  const acAnterior = acumula(String(Number(anoCorr) - 1), fechado.slice(5));
 
   const totPeriodo = meses.reduce((a, m) => ({ vendas: a.vendas + m.vendas, despesas: a.despesas + m.despesas, lucro: a.lucro + m.lucro, compras: a.compras + m.compras }),
     { vendas: 0, despesas: 0, lucro: 0, compras: 0 });
@@ -102,13 +95,12 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
         <span className="text-xs text-stone-600">* {nomeMes(mesAtual)} ainda em andamento</span>
       </nav>
 
-      {/* Mês fechado em destaque, com comparações */}
-      <section aria-label={`Resultado de ${nomeMes(fechado)}`} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Destaque rotulo={`Receita · ${nomeMes(fechado)}`} valor={ult?.vendas} anterior={ant?.vendas} anoPassado={anoPassado?.vendas} melhorSobe />
-        <Destaque rotulo={`Despesas · ${nomeMes(fechado)}`} valor={ult?.despesas} anterior={temDespesas(ant)?.despesas} anoPassado={temDespesas(anoPassado)?.despesas} melhorSobe={false} />
-        <Destaque rotulo={`Lucro · ${nomeMes(fechado)}`} valor={ult?.lucro} anterior={temDespesas(ant)?.lucro} anoPassado={temDespesas(anoPassado)?.lucro} melhorSobe />
-        <Destaque rotulo={`Acumulado ${anoCorr} · vendas`} valor={acAtual.vendas} anoPassado={acAnterior.vendas || undefined} melhorSobe
-          nota={`jan a ${ABREV[Number(fechado.slice(5)) - 1]}; lucro ${brl(acAtual.lucro)}`} />
+      {/* Mês atual em destaque, com comparações */}
+      <section aria-label={`Resultado de ${nomeMes(mesAtual)}`} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Destaque rotulo={`Receita · ${nomeMes(mesAtual)}`} valor={ult?.vendas} anterior={ant?.vendas} anoPassado={anoPassado?.vendas} melhorSobe />
+        <Destaque rotulo={`Despesas · ${nomeMes(mesAtual)}`} valor={ult?.despesas} anterior={temDespesas(ant)?.despesas} anoPassado={temDespesas(anoPassado)?.despesas} melhorSobe={false} />
+        <Destaque rotulo={`Lucro · ${nomeMes(mesAtual)}`} valor={ult?.lucro} anterior={temDespesas(ant)?.lucro} anoPassado={temDespesas(anoPassado)?.lucro} melhorSobe />
+        <Destaque rotulo={`Compras · ${nomeMes(mesAtual)}`} valor={ult?.compras} anterior={ant?.compras} anoPassado={anoPassado?.compras} melhorSobe={false} />
       </section>
 
       <div className="grid gap-4 lg:gap-6 2xl:grid-cols-2">
