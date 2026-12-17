@@ -58,7 +58,7 @@ export function BotaoAcao({ acao, campos, children, variante = "secundario", con
   return (
     <form action={enviar} className="inline">
       {Object.entries(campos).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <Enviar variante={variante} confirmar={confirmar} className="min-h-8 px-3 text-xs">{children}</Enviar>
+      <Enviar variante={variante} confirmar={confirmar} className="min-h-11 px-3 text-sm sm:min-h-8 sm:text-xs">{children}</Enviar>
       {estado?.erro && <span role="alert" className="ml-2 text-xs text-red-700">{estado.erro}</span>}
     </form>
   );

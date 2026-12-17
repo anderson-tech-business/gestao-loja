@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { BotaoAcao } from "@/components/formulario";
 import { Abrir, Cartao, Kpi, Kpis, Titulo, Vazio } from "@/components/ui";
 import { intervalosCompras, lucroLiquido, margem } from "@/lib/calculos";
-import { brl, dataBR, dec, diasEntre, hojeISO, num } from "@/lib/formato";
+import { brl, dataBR, dec, diasEntre, hojeISO, num, plural } from "@/lib/formato";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { excluirCompra } from "../actions";
 import { FormCompra, FormProduto } from "../forms";
@@ -36,7 +36,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
             detalhe={`margem ${dec(margem(ultima.preco_compra, ultima.preco_venda, aliquota))}%`}
             tom={lucroLiquido(ultima.preco_compra, ultima.preco_venda, aliquota) < 0 ? "neg" : "pos"} />
           <Kpi rotulo="Dias entre compras" valor={iv.ultimo != null ? `${iv.ultimo} dias` : "—"} detalhe={iv.media != null ? `média ${dec(iv.media)} dias` : "só uma compra"} />
-          <Kpi rotulo="Desde a última compra" valor={`${diasEntre(ultima.data, hoje)} dias`} detalhe={`${lista.length} compra(s)`} />
+          <Kpi rotulo="Desde a última compra" valor={`${diasEntre(ultima.data, hoje)} dias`} detalhe={plural(lista.length, "compra")} />
         </Kpis>
       ) : <Cartao><Vazio>Este produto ainda não tem compras.</Vazio></Cartao>}
 
@@ -60,7 +60,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
                     </span>
                   </div>
                   <details className="mt-1">
-                    <summary className="cursor-pointer text-xs text-emerald-800">Editar</summary>
+                    <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm text-emerald-800">Editar</summary>
                     <div className="mt-2 grid gap-2">
                       <FormCompra produtoId={id} hoje={hoje} compra={c} />
                       <div><BotaoAcao acao={excluirCompra} campos={{ id: c.id }} variante="perigo" confirmar="Excluir esta compra?">Excluir compra</BotaoAcao></div>

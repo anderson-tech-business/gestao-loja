@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Abrir, Cartao, Kpi, Kpis, SeletorMes, Titulo, Vazio, inputCls } from "@/components/ui";
-import { brl, dataBR, dataParam, hojeISO, limitesMes, mesParam, nomeMes, somarDias, texto } from "@/lib/formato";
+import { boletosUrgentes } from "@/lib/consultas";
+import { brl, dataBR, dataParam, hojeISO, limitesMes, mesParam, nomeMes, plural, texto } from "@/lib/formato";
 import { padraoBusca } from "@/lib/normalizar";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { FormBoleto } from "./forms";
@@ -12,15 +13,15 @@ const COLS = "id, descricao, valor, vencimento, pago, observacao";
 export default async function SaidasPage({ searchParams }: PageProps<"/saidas">) {
   const sp = await searchParams;
   const hoje = hojeISO();
-  const amanha = somarDias(hoje, 1);
   const mes = mesParam(sp.mes);
   const dia = dataParam(sp.dia, mes === hoje.slice(0, 7) ? hoje : `${mes}-01`);
   const q = texto(sp.q);
+  const todos = sp.todos === "1";
   const { inicio, fim } = limitesMes(mes);
   const { sb } = await exigirUsuario();
 
-  const [bAmanha, bMes, bDia, fixosDia, busca] = await Promise.all([
-    sb.from("boletos").select(COLS).eq("vencimento", amanha).eq("pago", false).order("descricao").returns<BoletoLinha[]>(),
+  const [urg, bMes, bDia, fixosDia, busca] = await Promise.all([
+    boletosUrgentes(),
     sb.from("boletos").select(COLS).gte("vencimento", inicio).lte("vencimento", fim).order("vencimento").order("descricao").returns<BoletoLinha[]>(),
     sb.from("boletos").select(COLS).eq("vencimento", dia).order("descricao").returns<BoletoLinha[]>(),
     sb.from("gastos_fixos_mes").select("id, valor, pago, gastos_fixos(descricao)").eq("vencimento", dia),
@@ -33,22 +34,40 @@ export default async function SaidasPage({ searchParams }: PageProps<"/saidas">)
   const vencidos = doMes.filter((b) => !b.pago && b.vencimento < hoje);
   const listaDia = bDia.data ?? [];
   const fixosNoDia = (fixosDia.data ?? []) as unknown as { id: number; valor: number; pago: boolean; gastos_fixos: { descricao: string } | null }[];
+  const pendentesMes = doMes.filter((b) => !b.pago);
+  const listaMes = todos ? doMes : pendentesMes;
+  const grupos = [
+    { titulo: "Vencidos", g: urg.vencidos, cor: "text-red-700" },
+    { titulo: "Vencem hoje", g: urg.hoje, cor: "text-red-700" },
+    { titulo: "Vencem amanhã", g: urg.amanha, cor: "text-amber-800" },
+  ].filter((x) => x.g.lista.length);
+  const urgente = urg.vencidos.lista.length + urg.hoje.lista.length > 0;
+  const linkMes = (extra: Record<string, string>) => `/saidas?${new URLSearchParams({ mes, ...extra })}`;
   const totalDia = listaDia.reduce((a, b) => a + Number(b.valor), 0) + fixosNoDia.reduce((a, f) => a + Number(f.valor), 0);
 
   return (
     <>
       <Titulo acao={<SeletorMes mes={mes} base="/saidas" />}>Saídas</Titulo>
 
-      <Cartao titulo={`Vencem amanhã (${dataBR(amanha)})`} className={(bAmanha.data ?? []).length ? "border-amber-300 bg-amber-50" : ""}>
-        {(bAmanha.data ?? []).length === 0 ? <p className="text-sm text-stone-500">Nenhum boleto vence amanhã.</p> : (
-          <ListaBoletos boletos={bAmanha.data ?? []} compacta />
+      <Cartao titulo="Pagar agora" className={urgente ? "border-red-200 bg-red-50/60" : grupos.length ? "border-amber-300 bg-amber-50" : ""}>
+        {grupos.length === 0 ? <p className="text-sm text-stone-500">Nada vencido, nem vencendo hoje ou amanhã.</p> : (
+          <div className="grid gap-4">
+            {grupos.map(({ titulo, g, cor }) => (
+              <div key={titulo}>
+                <p className={`flex justify-between text-sm font-semibold ${cor}`}>
+                  <span>{titulo} · {plural(g.lista.length, "boleto")}</span><span className="tabular-nums">{brl(g.total)}</span>
+                </p>
+                <ListaBoletos boletos={g.lista} compacta />
+              </div>
+            ))}
+          </div>
         )}
       </Cartao>
 
       <Kpis>
-        <Kpi rotulo="Boletos do mês" valor={brl(totalMes)} detalhe={`${doMes.length} boletos`} />
-        <Kpi rotulo="Ainda a vencer" valor={brl(aVencer.reduce((a, b) => a + Number(b.valor), 0))} detalhe={`${aVencer.length} boletos`} tom="alerta" />
-        <Kpi rotulo="Vencidos não pagos" valor={brl(vencidos.reduce((a, b) => a + Number(b.valor), 0))} detalhe={`${vencidos.length} boletos`} tom={vencidos.length ? "neg" : undefined} />
+        <Kpi rotulo="Boletos do mês" valor={brl(totalMes)} detalhe={plural(doMes.length, "boleto")} />
+        <Kpi rotulo="Ainda a vencer" valor={brl(aVencer.reduce((a, b) => a + Number(b.valor), 0))} detalhe={plural(aVencer.length, "boleto")} tom="alerta" />
+        <Kpi rotulo="Vencidos não pagos" valor={brl(vencidos.reduce((a, b) => a + Number(b.valor), 0))} detalhe={plural(vencidos.length, "boleto")} tom={vencidos.length ? "neg" : undefined} />
         <GastosFixos.KpiTotal mes={mes} />
       </Kpis>
 
@@ -83,7 +102,7 @@ export default async function SaidasPage({ searchParams }: PageProps<"/saidas">)
         {busca && (
           <div className="mt-3">
             <p className="mb-2 flex justify-between text-sm text-stone-600">
-              <span>{busca.data?.length ?? 0} resultado(s) · total {brl((busca.data ?? []).reduce((a, b) => a + Number(b.valor), 0))}</span>
+              <span>{plural(busca.data?.length ?? 0, "resultado")} · total {brl((busca.data ?? []).reduce((a, b) => a + Number(b.valor), 0))}</span>
               <Link href={`/saidas?mes=${mes}`} className="text-stone-500">limpar</Link>
             </p>
             <ListaBoletos boletos={busca.data ?? []} />
@@ -91,8 +110,15 @@ export default async function SaidasPage({ searchParams }: PageProps<"/saidas">)
         )}
       </Cartao>
 
-      <Cartao titulo={<span>Boletos de {nomeMes(mes)}</span>}>
-        {doMes.length === 0 ? <Vazio>Nenhum boleto neste mês.</Vazio> : <ListaBoletos boletos={doMes} />}
+      <Cartao titulo={<span>Boletos de {nomeMes(mes)}</span>} acao={
+        <div className="flex rounded-lg border border-stone-200 p-0.5 text-sm" role="group" aria-label="Filtro">
+          <Link href={linkMes({})} aria-current={!todos ? "page" : undefined}
+            className={`flex min-h-9 items-center rounded-md px-3 ${!todos ? "bg-stone-800 text-white" : "text-stone-600"}`}>Pendentes ({pendentesMes.length})</Link>
+          <Link href={linkMes({ todos: "1" })} aria-current={todos ? "page" : undefined}
+            className={`flex min-h-9 items-center rounded-md px-3 ${todos ? "bg-stone-800 text-white" : "text-stone-600"}`}>Todos ({doMes.length})</Link>
+        </div>
+      }>
+        {listaMes.length === 0 ? <Vazio>{todos ? "Nenhum boleto neste mês." : "Nenhum boleto pendente neste mês."}</Vazio> : <ListaBoletos boletos={listaMes} />}
       </Cartao>
 
       <GastosFixos mes={mes} />

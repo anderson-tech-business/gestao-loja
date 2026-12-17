@@ -14,7 +14,7 @@ export function ListaBoletos({ boletos, compacta }: { boletos: BoletoLinha[]; co
         const p = parcela(b.descricao);
         const vencido = !b.pago && b.vencimento < hoje;
         return (
-          <li key={b.id} className="py-2 text-sm">
+          <li key={b.id} className={`py-2 text-sm ${b.pago ? "text-stone-500" : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-medium">
@@ -28,7 +28,7 @@ export function ListaBoletos({ boletos, compacta }: { boletos: BoletoLinha[]; co
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-semibold tabular-nums">{brl(b.valor)}</span>
+                <span className={`tabular-nums ${b.pago ? "line-through decoration-stone-300" : "font-semibold"}`}>{brl(b.valor)}</span>
                 <BotaoAcao acao={alternarPagoBoleto} campos={{ id: b.id, pago: b.pago ? "0" : "1" }} variante={b.pago ? "secundario" : "primario"}>
                   {b.pago ? "Desfazer" : "Pagar"}
                 </BotaoAcao>
@@ -36,7 +36,7 @@ export function ListaBoletos({ boletos, compacta }: { boletos: BoletoLinha[]; co
             </div>
             {!compacta && (
               <details className="mt-1">
-                <summary className="cursor-pointer text-xs text-emerald-800">Editar</summary>
+                <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm text-emerald-800">Editar</summary>
                 <div className="mt-2 grid gap-2">
                   <FormBoleto boleto={b} hoje={hoje} />
                   <div><BotaoAcao acao={excluirBoleto} campos={{ id: b.id }} variante="perigo" confirmar={`Excluir “${b.descricao}”?`}>Excluir boleto</BotaoAcao></div>

@@ -1,6 +1,6 @@
 import { BotaoAcao } from "@/components/formulario";
 import { Abrir, Cartao, Kpi, Vazio } from "@/components/ui";
-import { brl, dataBR, nomeMes } from "@/lib/formato";
+import { brl, dataBR, nomeMes, plural } from "@/lib/formato";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { gerarFixosMes, salvarFixoMes } from "./actions";
 import { FormGastoFixo, FormValorFixoMes } from "./forms";
@@ -19,7 +19,7 @@ async function carregar(mes: string) {
 async function KpiTotal({ mes }: { mes: string }) {
   const { doMes, cadastro } = await carregar(mes);
   const total = doMes.length ? doMes.reduce((a, f) => a + Number(f.valor), 0) : cadastro.filter((c) => c.ativo).reduce((a, c) => a + Number(c.valor), 0);
-  return <Kpi rotulo="Total fixo" valor={brl(total)} detalhe={doMes.length ? `${doMes.length} lançados no mês` : "pelo cadastro (não lançado)"} />;
+  return <Kpi rotulo="Total fixo" valor={brl(total)} detalhe={doMes.length ? `${plural(doMes.length, "lançado", "lançados")} no mês` : "pelo cadastro (não lançado)"} />;
 }
 
 export async function GastosFixos({ mes }: { mes: string }) {

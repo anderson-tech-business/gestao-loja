@@ -7,3 +7,10 @@
 - **Alerta global:** faixa âmbar abaixo do cabeçalho em todas as telas quando há boletos vencendo amanhã.
 - Tabelas largas (caixa) rolam na horizontal; listas usam linhas empilhadas.
 - Valores sempre `R$ 1.234,56` (`brl`) ou `1.234,56` (`num`), datas `dd/mm/aaaa` (`dataBR`).
+
+## Revisão de usabilidade (17/12/2026)
+- Urgência primeiro: o aviso do topo, o Início e Saídas mostram boletos **vencidos, de hoje e de amanhã**, com "Pagar" ao lado. Vermelho = vencido ou vence hoje; âmbar = amanhã.
+- Fiado: o número principal é o **total a receber de todos os meses** (`saldoPorCliente`), com a lista de quem deve; o mês vira filtro. Dinheiro a receber usa âmbar (`corReceber`), não vermelho.
+- Ações do dia no topo: "Lançar fiado" aberto; na página do cliente, pagamento e "Quitar tudo" acima da tabela; boletos do mês mostram "Pendentes" por padrão.
+- Caixa em grupos (vendas, fiado, saiu da gaveta, conferência) com ajuda curta; totais e Salvar fixos no rodapé do celular.
+- Acabamento: alvos de toque de 44px no celular, ícones SVG no menu, `aria-current` na navegação, plurais corretos (`plural()`), produtos ordenáveis (recentes, nome, menor margem, mais tempo sem comprar).

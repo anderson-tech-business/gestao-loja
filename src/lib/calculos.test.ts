@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { boletosAmanha, intervalosCompras, lucroLiquido, margem, parcela, resumoCaixa, somatoriaUltimaCompra, totaisDia } from "./calculos";
-import { brl, dataBR, hojeISO, lerValor, limitesMes, somarDias } from "./formato";
+import { boletosAmanha, intervalosCompras, lucroLiquido, margem, parcela, resumoCaixa, saldoPorCliente, situacaoBoletos, somatoriaUltimaCompra, totaisDia } from "./calculos";
+import { brl, dataBR, hojeISO, lerValor, limitesMes, plural, somarDias } from "./formato";
 import { normalizar } from "./normalizar";
 
 describe("lucro líquido com 8% de imposto", () => {
@@ -113,5 +113,41 @@ describe("formatos pt-BR", () => {
   it("normaliza nomes como o banco", () => {
     expect(normalizar("  moça   sorvete ")).toBe("MOCA SORVETE");
     expect(normalizar("Açougue")).toBe("ACOUGUE");
+  });
+});
+
+describe("situação dos boletos", () => {
+  it("separa vencidos, hoje e amanhã, ignorando pagos", () => {
+    const lista = [
+      { id: 1, descricao: "A", valor: 100, vencimento: "2026-12-16", pago: false },
+      { id: 2, descricao: "B", valor: 50.5, vencimento: "2026-12-17", pago: false },
+      { id: 3, descricao: "C", valor: 20, vencimento: "2026-12-17", pago: true },
+      { id: 4, descricao: "D", valor: 10, vencimento: "2026-12-18", pago: false },
+      { id: 5, descricao: "E", valor: 99, vencimento: "2026-12-19", pago: false },
+    ];
+    const s = situacaoBoletos(lista, "2026-12-17");
+    expect(s.vencidos.lista.map((b) => b.id)).toEqual([1]);
+    expect(s.hoje.total).toBe(50.5);
+    expect(s.amanha.lista.map((b) => b.id)).toEqual([4]);
+  });
+});
+
+describe("fiado por cliente (todos os meses)", () => {
+  it("soma os meses, desconta pagamentos e ordena pelo maior saldo", () => {
+    const r = saldoPorCliente([
+      { cliente_id: 1, nome: "ABJ", mes_referencia: "2026-05-01", saldo: 398.9 },
+      { cliente_id: 1, nome: "ABJ", mes_referencia: "2026-12-01", saldo: 235.8 },
+      { cliente_id: 2, nome: "NET", mes_referencia: "2026-12-01", saldo: 70.9 },
+      { cliente_id: 3, nome: "QUITADO", mes_referencia: "2026-11-01", saldo: 0 },
+    ]);
+    expect(r.map((c) => [c.nome, c.total, c.meses, c.desde])).toEqual([
+      ["ABJ", 634.7, 2, "2026-05-01"],
+      ["NET", 70.9, 1, "2026-12-01"],
+    ]);
+  });
+  it("plural em português", () => {
+    expect(plural(1, "boleto")).toBe("1 boleto");
+    expect(plural(3, "cliente")).toBe("3 clientes");
+    expect(plural(2, "mês", "meses")).toBe("2 meses");
   });
 });

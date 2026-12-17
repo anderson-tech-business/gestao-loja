@@ -102,6 +102,25 @@ export async function quitarMes(_: Estado, fd: FormData): Promise<Estado> {
   return sucesso(`Mês quitado (${brl(saldo)}).`);
 }
 
+/** Quita todos os meses em aberto do cliente (um pagamento por mês, para manter o histórico por mês). */
+export async function quitarTudo(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ cliente_id: zId, data: zData }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirUsuario();
+  const { data: meses } = await sb.from("v_fiado_cliente_mes").select("mes_referencia, saldo")
+    .eq("cliente_id", v.dados.cliente_id).gt("saldo", 0);
+  const linhas = (meses ?? []).map((m) => ({
+    cliente_id: v.dados.cliente_id, mes_referencia: m.mes_referencia, valor: Number(m.saldo),
+    data: v.dados.data, observacao: "Quitação total",
+  }));
+  if (linhas.length === 0) return falha("Não há saldo a quitar.");
+  const { error } = await sb.from("fiado_pagamentos").insert(linhas);
+  if (error) return falha(erroBanco(error));
+  atualizar();
+  const total = linhas.reduce((a, l) => a + l.valor, 0);
+  return sucesso(`Tudo quitado (${brl(total)} em ${linhas.length} ${linhas.length === 1 ? "mês" : "meses"}).`);
+}
+
 export async function excluirPagamento(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ id: zId }), fd);
   if ("erro" in v) return falha(v.erro);

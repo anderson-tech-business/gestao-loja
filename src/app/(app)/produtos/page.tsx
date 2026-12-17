@@ -1,22 +1,32 @@
 import Link from "next/link";
 import { Abrir, Cartao, Kpi, Kpis, Titulo, Vazio, inputCls } from "@/components/ui";
-import { brl, dataBR, dec, hojeISO, num, texto } from "@/lib/formato";
+import { brl, dataBR, dec, hojeISO, num, plural, texto } from "@/lib/formato";
 import { padraoBusca } from "@/lib/normalizar";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { FormAliquota, FormNovoProduto } from "./forms";
 
 const LIMITE = 150;
 
+const ORDENS = {
+  recentes: { rotulo: "Compras mais recentes", col: "data", asc: false },
+  nome: { rotulo: "Nome (A–Z)", col: "nome", asc: true },
+  margem: { rotulo: "Menor margem primeiro", col: "margem_pct", asc: true },
+  parados: { rotulo: "Mais tempo sem comprar", col: "data", asc: true },
+} as const;
+type Ordem = keyof typeof ORDENS;
+
 export default async function ProdutosPage({ searchParams }: PageProps<"/produtos">) {
   const sp = await searchParams;
   const q = texto(sp.q);
   const cat = Number(texto(sp.cat)) || 0;
   const soma = texto(sp.soma) === "1";
+  const ordem: Ordem = (texto(sp.ordem) in ORDENS ? texto(sp.ordem) : "recentes") as Ordem;
+  const o = ORDENS[ordem];
   const { sb } = await exigirUsuario();
 
   let consulta = sb.from("v_produto_ultima_compra")
     .select("produto_id, nome, categoria, data, preco_compra, preco_venda, quantidade, lucro_liquido_unit, margem_pct, dias_ultimo_intervalo, media_dias_entre_compras", { count: "exact" })
-    .order("nome").limit(LIMITE);
+    .order(o.col, { ascending: o.asc, nullsFirst: false }).order("nome").limit(LIMITE);
   if (q) consulta = consulta.ilike("nome_normalizado", padraoBusca(q));
   if (cat) consulta = consulta.eq("categoria_id", cat);
 
@@ -30,17 +40,20 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
   const linhasSoma = (somatoria?.data ?? []).filter((s) => !cat || s.categoria_id === cat);
   const t = linhasSoma.reduce((a, s) => ({ c: a.c + Number(s.total_compra), v: a.v + Number(s.total_venda), i: a.i + Number(s.imposto), l: a.l + Number(s.lucro_liquido) }), { c: 0, v: 0, i: 0, l: 0 });
   const maxVenda = Math.max(1, ...linhasSoma.map((s) => Number(s.total_venda)));
-  const params = (extra: Record<string, string>) => `/produtos?${new URLSearchParams({ ...(q && { q }), ...(cat && { cat: String(cat) }), ...extra })}`;
+  const params = (extra: Record<string, string>) => `/produtos?${new URLSearchParams({ ...(q && { q }), ...(cat && { cat: String(cat) }), ...(ordem !== "recentes" && { ordem }), ...extra })}`;
 
   return (
     <>
-      <Titulo acao={<Link href={soma ? params({}) : params({ soma: "1" })} className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm">{soma ? "Ocultar somatória" : "Somatória"}</Link>}>Produtos</Titulo>
+      <Titulo acao={<Link href={soma ? params({}) : params({ soma: "1" })} className="flex min-h-10 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm">{soma ? "Ocultar somatória" : "Somatória por categoria"}</Link>}>Produtos</Titulo>
 
-      <form action="/produtos" className="grid gap-2 sm:grid-cols-[1fr_220px_auto]">
+      <form action="/produtos" className="grid gap-2 sm:grid-cols-[1fr_200px_200px_auto]">
         <input name="q" defaultValue={q} placeholder="Buscar produto (ex.: luva 3/4)" className={inputCls} aria-label="Buscar produto" />
         <select name="cat" defaultValue={cat || ""} className={inputCls} aria-label="Categoria">
           <option value="">Todas as categorias</option>
           {(categorias ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+        </select>
+        <select name="ordem" defaultValue={ordem} className={inputCls} aria-label="Ordenar por">
+          {Object.entries(ORDENS).map(([k, v]) => <option key={k} value={k}>{v.rotulo}</option>)}
         </select>
         {soma && <input type="hidden" name="soma" value="1" />}
         <button className="min-h-10 rounded-lg bg-stone-800 px-4 text-sm font-medium text-white">Filtrar</button>
@@ -76,12 +89,12 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
 
       <Abrir rotulo="+ Novo produto"><FormNovoProduto categorias={categorias ?? []} categoriaAtual={cat || undefined} hoje={hojeISO()} /></Abrir>
 
-      <Cartao titulo={`${count ?? 0} produto(s)${(count ?? 0) > LIMITE ? ` — mostrando ${LIMITE}, refine a busca` : ""}`}>
+      <Cartao titulo={`${plural(count ?? 0, "produto")}${(count ?? 0) > LIMITE ? ` — mostrando ${LIMITE}, refine a busca` : ""}`}>
         {(produtos ?? []).length === 0 ? <Vazio>Nenhum produto encontrado.</Vazio> : (
           <ul className="divide-y divide-stone-100">
             {(produtos ?? []).map((p) => (
               <li key={p.produto_id}>
-                <Link href={`/produtos/${p.produto_id}`} className="grid gap-1 py-2 text-sm hover:bg-stone-50 sm:grid-cols-[1fr_auto]">
+                <Link href={`/produtos/${p.produto_id}`} className="-mx-2 grid gap-1 rounded-lg px-2 py-2.5 text-sm hover:bg-stone-50 sm:grid-cols-[1fr_auto]">
                   <span>
                     <span className="font-medium">{p.nome}</span>
                     <span className="block text-xs text-stone-500">{p.categoria}{p.data && ` · última compra ${dataBR(p.data)}`}

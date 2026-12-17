@@ -99,3 +99,8 @@ export function limitesMes(mes: string): { inicio: string; fim: string } {
 export function texto(v: string | string[] | undefined): string {
   return (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
 }
+
+/** plural(1, "boleto") → "1 boleto"; plural(2, "boleto") → "2 boletos". */
+export function plural(n: number, singular: string, pluralForma = `${singular}s`): string {
+  return `${n} ${n === 1 ? singular : pluralForma}`;
+}

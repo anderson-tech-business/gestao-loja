@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BotaoAcao } from "@/components/formulario";
-import { Cartao, Titulo } from "@/components/ui";
+import { Cartao, Titulo, Voltar } from "@/components/ui";
 import { dataBR } from "@/lib/formato";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { excluirDia } from "../../actions";
@@ -17,7 +16,7 @@ export default async function DiaPage({ params }: PageProps<"/caixa/dia/[data]">
 
   return (
     <>
-      <Titulo acao={<Link href={`/caixa?mes=${data.slice(0, 7)}`} className="text-sm text-stone-500">‹ voltar</Link>}>
+      <Titulo acao={<Voltar href={`/caixa?mes=${data.slice(0, 7)}`} />}>
         Caixa de {dataBR(data)}
       </Titulo>
       <Cartao titulo={dia ? "Editar lançamento" : "Novo lançamento"}

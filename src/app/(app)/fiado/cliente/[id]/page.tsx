@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BotaoAcao } from "@/components/formulario";
-import { Abrir, Cartao, Kpi, Kpis, Titulo, Vazio } from "@/components/ui";
-import { brl, dataBR, hojeISO, nomeMes } from "@/lib/formato";
+import { Abrir, Cartao, Kpi, Kpis, Titulo, Vazio, Voltar, corReceber } from "@/components/ui";
+import { brl, dataBR, hojeISO, nomeMes, plural } from "@/lib/formato";
 import { exigirUsuario } from "@/lib/supabase/server";
-import { excluirFiado, excluirPagamento, quitarMes } from "../../actions";
+import { excluirFiado, excluirPagamento, quitarMes, quitarTudo } from "../../actions";
 import { FormFiado } from "../../form-fiado";
 import { FormEditarFiado, FormPagamento } from "./forms";
 
@@ -25,11 +24,20 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
 
   return (
     <>
-      <Titulo acao={<Link href="/fiado" className="text-sm text-stone-500">‹ voltar</Link>}>{cliente.nome}</Titulo>
+      <Titulo acao={<Voltar href="/fiado" />}>{cliente.nome}</Titulo>
       <Kpis>
-        <Kpi rotulo="Total devendo" valor={brl(totalGeral)} tom={totalGeral > 0 ? "neg" : "pos"} />
+        <Kpi rotulo="Total devendo" valor={brl(totalGeral)} tom={totalGeral > 0 ? "receber" : "pos"} />
         <Kpi rotulo="Meses em aberto" valor={abertos.length} />
       </Kpis>
+
+      {totalGeral > 0 && (
+        <Cartao titulo="Receber" acao={abertos.length > 1 && (
+          <BotaoAcao acao={quitarTudo} campos={{ cliente_id: id, data: hoje }} variante="primario"
+            confirmar={`Quitar tudo: ${brl(totalGeral)} em ${plural(abertos.length, "mês", "meses")}?`}>Quitar tudo ({brl(totalGeral)})</BotaoAcao>
+        )}>
+          <FormPagamento clienteId={id} hoje={hoje} meses={(meses ?? []).map((m) => ({ mes: m.mes_referencia.slice(0, 7), saldo: Number(m.saldo) }))} />
+        </Cartao>
+      )}
 
       <Cartao titulo="Por mês">
         {(meses ?? []).length === 0 ? <Vazio>Sem lançamentos.</Vazio> : (
@@ -43,7 +51,7 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
                   <td className="py-2">{nomeMes(m.mes_referencia)}</td>
                   <td className="n">{brl(m.total_fiado)}</td>
                   <td className="n hidden text-stone-500 sm:table-cell">{brl(m.total_pago)}</td>
-                  <td className={`n font-medium ${Number(m.saldo) > 0 ? "text-red-700" : "text-emerald-700"}`}>{brl(m.saldo)}</td>
+                  <td className={`n font-medium ${Number(m.saldo) > 0 ? corReceber : "text-emerald-700"}`}>{brl(m.saldo)}</td>
                   <td className="pl-2 text-right">
                     {Number(m.saldo) > 0 && (
                       <BotaoAcao acao={quitarMes} campos={{ cliente_id: id, mes: m.mes_referencia, data: hoje }}
@@ -58,9 +66,6 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
       </Cartao>
 
       <Abrir rotulo="+ Lançar fiado para este cliente"><FormFiado clientes={[cliente.nome]} cliente={cliente.nome} hoje={hoje} /></Abrir>
-      <Abrir rotulo="+ Registrar pagamento">
-        <FormPagamento clienteId={id} hoje={hoje} meses={(meses ?? []).map((m) => ({ mes: m.mes_referencia.slice(0, 7), saldo: Number(m.saldo) }))} />
-      </Abrir>
 
       <Cartao titulo="Lançamentos de fiado">
         {(fiados ?? []).length === 0 ? <Vazio>Nenhum fiado.</Vazio> : (
@@ -73,7 +78,7 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
                   <BotaoAcao acao={excluirFiado} campos={{ id: f.id }} variante="perigo" confirmar="Excluir este lançamento?">Excluir</BotaoAcao>
                 </div>
                 <details className="mt-1 text-sm">
-                  <summary className="cursor-pointer text-xs text-emerald-800">Editar</summary>
+                  <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm text-emerald-800">Editar</summary>
                   <FormEditarFiado fiado={f} />
                 </details>
               </li>

@@ -100,6 +100,18 @@ export function boletosAmanha<T extends Boleto>(boletos: T[], hoje: string): T[]
   return boletos.filter((b) => !b.pago && b.vencimento === amanha);
 }
 
+/** Separa os boletos não pagos em vencidos (antes de hoje), de hoje e de amanhã. */
+export function situacaoBoletos<T extends Boleto>(boletos: T[], hoje: string) {
+  const amanha = somarDias(hoje, 1);
+  const abertos = boletos.filter((b) => !b.pago);
+  const grupo = (lista: T[]) => ({ lista, total: soma(lista, (b) => b.valor) });
+  return {
+    vencidos: grupo(abertos.filter((b) => b.vencimento < hoje)),
+    hoje: grupo(abertos.filter((b) => b.vencimento === hoje)),
+    amanha: grupo(abertos.filter((b) => b.vencimento === amanha)),
+  };
+}
+
 /** Interpreta "ELETROLESTE 4X1" → parcela 1 de 4. */
 export function parcela(descricao: string): { parcela: number; total: number } | null {
   const m = /(\d{1,2})\s*X\s*(\d{1,2})\s*$/i.exec(descricao.trim());
@@ -111,4 +123,25 @@ export function parcela(descricao: string): { parcela: number; total: number } |
 
 export function soma<T>(itens: T[], f: (x: T) => number): number {
   return r2(itens.reduce((a, x) => a + Number(f(x) || 0), 0));
+}
+
+// ---------------------------------------------------------------- fiado
+export type SaldoMes = { cliente_id: number; nome: string; mes_referencia: string; saldo: number };
+
+/** Soma o saldo de todos os meses por cliente; só quem deve, do maior para o menor. */
+export function saldoPorCliente(linhas: SaldoMes[]) {
+  const mapa = new Map<number, { cliente_id: number; nome: string; total: number; meses: number; desde: string }>();
+  for (const l of linhas) {
+    const c = mapa.get(l.cliente_id) ?? { cliente_id: l.cliente_id, nome: l.nome, total: 0, meses: 0, desde: l.mes_referencia };
+    c.total += Number(l.saldo);
+    if (Number(l.saldo) > 0) {
+      c.meses += 1;
+      if (l.mes_referencia < c.desde) c.desde = l.mes_referencia;
+    }
+    mapa.set(l.cliente_id, c);
+  }
+  return [...mapa.values()]
+    .map((c) => ({ ...c, total: r2(c.total) }))
+    .filter((c) => c.total > 0)
+    .sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome));
 }
