@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { supabaseEnv } from "./env";
 
 export async function criarSupabase() {
-  const { url, chave } = supabaseEnv();
+  // cookies() primeiro: marca a rota como dinâmica antes de qualquer erro de configuração.
   const cookieStore = await cookies();
+  const { url, chave } = supabaseEnv();
   return createServerClient(url, chave, {
     cookies: {
       getAll: () => cookieStore.getAll(),
