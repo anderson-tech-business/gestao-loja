@@ -78,7 +78,7 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
                   <BotaoAcao acao={excluirFiado} campos={{ id: f.id }} variante="perigo" confirmar="Excluir este lançamento?">Excluir</BotaoAcao>
                 </div>
                 <details className="mt-1 text-sm">
-                  <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm text-emerald-800">Editar</summary>
+                  <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm text-marca-800">Editar</summary>
                   <FormEditarFiado fiado={f} />
                 </details>
               </li>

@@ -36,7 +36,7 @@ export function ListaBoletos({ boletos, compacta }: { boletos: BoletoLinha[]; co
             </div>
             {!compacta && (
               <details className="mt-1">
-                <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm text-emerald-800">Editar</summary>
+                <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm text-marca-800">Editar</summary>
                 <div className="mt-2 grid gap-2">
                   <FormBoleto boleto={b} hoje={hoje} />
                   <div><BotaoAcao acao={excluirBoleto} campos={{ id: b.id }} variante="perigo" confirmar={`Excluir “${b.descricao}”?`}>Excluir boleto</BotaoAcao></div>

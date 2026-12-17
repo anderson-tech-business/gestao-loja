@@ -11,6 +11,7 @@ const ICONES: Record<string, string> = {
   caixa: "M3 7h18v12H3zM3 11h18M7 15h2",
   saidas: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
   produtos: "M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9",
+  analises: "M4 20V10M10 20V4M16 20v-7M22 20H2",
 };
 
 const ITENS = [
@@ -19,6 +20,7 @@ const ITENS = [
   { href: "/caixa", rotulo: "Caixa", icone: "caixa" },
   { href: "/saidas", rotulo: "Saídas", icone: "saidas" },
   { href: "/produtos", rotulo: "Produtos", icone: "produtos" },
+  { href: "/analises", rotulo: "Análises", icone: "analises" },
 ];
 
 function Icone({ nome }: { nome: string }) {
@@ -37,8 +39,8 @@ export function Navegacao({ variante }: { variante: "topo" | "rodape" }) {
       <nav aria-label="Principal" className="hidden gap-1 sm:flex">
         {ITENS.map((i) => (
           <Link key={i.href} href={i.href} aria-current={ativo(i.href) ? "page" : undefined}
-            className={cn("rounded-lg px-3 py-2 text-sm",
-              ativo(i.href) ? "bg-emerald-50 font-medium text-emerald-800" : "text-stone-600 hover:bg-stone-100")}>
+            className={cn("rounded-md px-3 py-2 text-sm font-semibold uppercase tracking-wide",
+              ativo(i.href) ? "bg-marca-600 text-white" : "text-stone-300 hover:bg-grafite-700 hover:text-white")}>
             {i.rotulo}
           </Link>
         ))}
@@ -46,11 +48,11 @@ export function Navegacao({ variante }: { variante: "topo" | "rodape" }) {
     );
   }
   return (
-    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
+    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-6 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
       {ITENS.map((i) => (
         <Link key={i.href} href={i.href} aria-current={ativo(i.href) ? "page" : undefined}
-          className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs",
-            ativo(i.href) ? "font-semibold text-emerald-800" : "text-stone-500")}>
+          className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]",
+            ativo(i.href) ? "font-semibold text-marca-800" : "text-stone-500")}>
           <Icone nome={i.icone} />
           {i.rotulo}
         </Link>

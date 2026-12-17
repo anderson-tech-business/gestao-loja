@@ -2,8 +2,10 @@ import Link from "next/link";
 import { BotaoAcao } from "@/components/formulario";
 import { Cartao, LinkBotao, corReceber, cn } from "@/components/ui";
 import { totaisDia } from "@/lib/calculos";
-import { boletosUrgentes, fiadoAReceber } from "@/lib/consultas";
-import { brl, dataBR, hojeISO, nomeMes, plural } from "@/lib/formato";
+import { analiseMensal, boletosUrgentes, fiadoAReceber } from "@/lib/consultas";
+import { COR } from "./analises/cores";
+import { Barras } from "./analises/graficos";
+import { brl, dataBR, deslocarMes, hojeISO, nomeMes, plural } from "@/lib/formato";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { alternarPagoBoleto } from "./saidas/actions";
 
@@ -11,6 +13,7 @@ export default async function Inicio() {
   const hoje = hojeISO();
   const mes = hoje.slice(0, 7);
   const { sb } = await exigirUsuario();
+  const meses = (await analiseMensal()).filter((m) => m.mes >= deslocarMes(hoje.slice(0, 7), -11));
   const [urg, fiado, { data: caixa }, { data: soma }, { data: resumo }] = await Promise.all([
     boletosUrgentes(),
     fiadoAReceber(),
@@ -31,11 +34,11 @@ export default async function Inicio() {
 
   return (
     <>
-      <h1 className="text-xl font-bold">Hoje, {dataBR(hoje)}</h1>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <h1 className="text-2xl font-bold uppercase tracking-wide lg:text-3xl">Hoje, {dataBR(hoje)}</h1>
+      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
         <Cartao titulo="Boletos a pagar"
           className={cn(urgente ? "border-red-200 bg-red-50/60" : grupos.length ? "border-amber-300 bg-amber-50" : "")}
-          acao={<Link href="/saidas" className="flex min-h-10 items-center text-sm text-emerald-800">ver saídas ›</Link>}>
+          acao={<Link href="/saidas" className="flex min-h-10 items-center text-sm text-marca-800">ver saídas ›</Link>}>
           {grupos.length === 0 ? <p className="text-sm text-stone-500">Nada vencido, nem vencendo hoje ou amanhã.</p> : (
             <div className="grid gap-3">
               {grupos.map(({ titulo, g, cor }) => (
@@ -60,10 +63,10 @@ export default async function Inicio() {
           )}
         </Cartao>
 
-        <Cartao titulo="Caixa de hoje" acao={<Link href="/caixa" className="flex min-h-10 items-center text-sm text-emerald-800">ver caixa ›</Link>}>
+        <Cartao titulo="Caixa de hoje" acao={<Link href="/caixa" className="flex min-h-10 items-center text-sm text-marca-800">ver caixa ›</Link>}>
           {tCaixa ? (
             <>
-              <p className="text-2xl font-semibold tabular-nums">{brl(tCaixa.totalDia)}</p>
+              <p className="text-3xl font-bold tabular-nums lg:text-4xl">{brl(tCaixa.totalDia)}</p>
               <p className="text-sm text-stone-500">entrada {brl(tCaixa.totalEntrada)} · conferência {brl(tCaixa.conferencia)}</p>
             </>
           ) : <p className="text-sm text-stone-500">Ainda não lançado.</p>}
@@ -71,14 +74,14 @@ export default async function Inicio() {
           {resumo && <p className="mt-3 text-xs text-stone-500">Saldo de {nomeMes(mes)}: {brl(resumo.saldo)}</p>}
         </Cartao>
 
-        <Cartao titulo="Fiado a receber" acao={<Link href="/fiado" className="flex min-h-10 items-center text-sm text-emerald-800">ver fiado ›</Link>}>
-          <p className={cn("text-2xl font-semibold tabular-nums", corReceber)}>{brl(fiado.total)}</p>
+        <Cartao titulo="Fiado a receber" acao={<Link href="/fiado" className="flex min-h-10 items-center text-sm text-marca-800">ver fiado ›</Link>}>
+          <p className={cn("text-3xl font-bold tabular-nums lg:text-4xl", corReceber)}>{brl(fiado.total)}</p>
           <p className="text-sm text-stone-500">{plural(fiado.clientes.length, "cliente")} devendo, somando todos os meses</p>
           {fiado.clientes.length > 0 && (
             <ul className="mt-2 grid gap-1 text-sm">
               {fiado.clientes.slice(0, 3).map((c) => (
                 <li key={c.cliente_id} className="flex justify-between">
-                  <Link href={`/fiado/cliente/${c.cliente_id}`} className="text-emerald-800 hover:underline">{c.nome}</Link>
+                  <Link href={`/fiado/cliente/${c.cliente_id}`} className="text-marca-800 hover:underline">{c.nome}</Link>
                   <span className="tabular-nums">{brl(c.total)}</span>
                 </li>
               ))}
@@ -86,11 +89,15 @@ export default async function Inicio() {
           )}
         </Cartao>
 
-        <Cartao titulo="Lucro estimado do estoque" acao={<Link href="/produtos?soma=1" className="flex min-h-10 items-center text-sm text-emerald-800">somatória ›</Link>}>
-          <p className="text-2xl font-semibold tabular-nums text-emerald-700">{brl(lucro)}</p>
+        <Cartao titulo="Lucro estimado do estoque" acao={<Link href="/produtos?soma=1" className="flex min-h-10 items-center text-sm text-marca-800">somatória ›</Link>}>
+          <p className="text-3xl font-bold tabular-nums lg:text-4xl text-emerald-700">{brl(lucro)}</p>
           <p className="text-sm text-stone-500">sobre {brl(venda)} em vendas (última compra de cada produto, já sem o imposto)</p>
         </Cartao>
       </div>
+      <Cartao titulo="Receita × despesas · últimos 12 meses" acao={<Link href="/analises" className="text-sm text-marca-800 hover:underline">análise completa ›</Link>}>
+        <Barras altura={280} dados={meses.map((m) => ({ rotulo: `${m.mes.slice(5)}/${m.mes.slice(2, 4)}`, vendas: m.vendas, despesas: m.despesas }))}
+          series={[{ chave: "vendas", nome: "Receita", cor: COR.s1 }, { chave: "despesas", nome: "Despesas", cor: COR.s2 }]} />
+      </Cartao>
     </>
   );
 }

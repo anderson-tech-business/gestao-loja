@@ -77,7 +77,7 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
                     <td className="py-2"><Link href={params({ cat: String(s.categoria_id), soma: "1" })} className="hover:underline">{s.categoria}</Link></td>
                     <td className="n">{s.produtos}</td><td className="n">{num(s.total_compra)}</td><td className="n">{num(s.total_venda)}</td>
                     <td className={`n ${Number(s.lucro_liquido) < 0 ? "text-red-700" : "text-emerald-700"}`}>{num(s.lucro_liquido)}</td>
-                    <td className="pl-2"><div className="h-2 rounded bg-emerald-600/70" style={{ width: `${(Number(s.total_venda) / maxVenda) * 100}%` }} /></td>
+                    <td className="pl-2"><div className="h-2 rounded bg-marca-500" style={{ width: `${(Number(s.total_venda) / maxVenda) * 100}%` }} /></td>
                   </tr>
                 ))}
               </tbody>

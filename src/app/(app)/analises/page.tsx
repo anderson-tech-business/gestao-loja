@@ -1,0 +1,231 @@
+import Link from "next/link";
+import { Cartao, Titulo, cn } from "@/components/ui";
+import { variacao, type MesCalculado } from "@/lib/calculos";
+import { analiseMensal, comprasPorCategoria } from "@/lib/consultas";
+import { brl, deslocarMes, hojeISO, nomeMes } from "@/lib/formato";
+import { COR } from "./cores";
+import { Barras, BarrasHorizontais, Linhas } from "./graficos";
+
+export const metadata = { title: "Análises — Gestão da Loja" };
+
+const PERIODOS = { "6": "6 meses", "12": "12 meses", "24": "24 meses", tudo: "Tudo" } as const;
+type Periodo = keyof typeof PERIODOS;
+
+const ABREV = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const curto = (mes: string) => `${ABREV[Number(mes.slice(5)) - 1]}/${mes.slice(2, 4)}`;
+const pct = (v: number | null) => (v === null ? "—" : `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
+
+/** Indicadores comparados. "melhorSobe": se subir é bom (vendas) ou ruim (despesas). */
+const INDICADORES: { chave: keyof MesCalculado; nome: string; melhorSobe: boolean; formato?: "pct" }[] = [
+  { chave: "vendas", nome: "Receita (vendas)", melhorSobe: true },
+  { chave: "despesas", nome: "Despesas", melhorSobe: false },
+  { chave: "lucro", nome: "Lucro (receita − despesas)", melhorSobe: true },
+  { chave: "margem", nome: "Margem de lucro", melhorSobe: true, formato: "pct" },
+  { chave: "ticketDia", nome: "Média de vendas por dia", melhorSobe: true },
+  { chave: "boletos", nome: "Boletos (fornecedores)", melhorSobe: false },
+  { chave: "fixos", nome: "Gastos fixos", melhorSobe: false },
+  { chave: "compras", nome: "Compras de mercadoria", melhorSobe: false },
+  { chave: "fiado_vendido", nome: "Fiado vendido", melhorSobe: false },
+  { chave: "fiado_recebido", nome: "Fiado recebido", melhorSobe: true },
+];
+
+export default async function AnalisesPage({ searchParams }: PageProps<"/analises">) {
+  const sp = await searchParams;
+  const periodo: Periodo = typeof sp.periodo === "string" && sp.periodo in PERIODOS ? (sp.periodo as Periodo) : "12";
+  const mesAtual = hojeISO().slice(0, 7);
+  const fechado = deslocarMes(mesAtual, -1);
+
+  const todos = await analiseMensal();
+  const porMes = new Map(todos.map((m) => [m.mes, m]));
+  const inicio = periodo === "tudo" ? (todos[0]?.mes ?? mesAtual) : deslocarMes(mesAtual, -(Number(periodo) - 1));
+  const meses = todos.filter((m) => m.mes >= inicio && m.mes <= mesAtual);
+  const categorias = await comprasPorCategoria(inicio);
+
+  const rot = (m: MesCalculado) => (m.mes === mesAtual ? `${curto(m.mes)}*` : curto(m.mes));
+  const dados = meses.map((m) => ({
+    rotulo: rot(m), vendas: m.vendas, despesas: m.despesas, lucro: m.lucro, boletos: m.boletos, fixos: m.fixos,
+    saida: m.saida_caixa, compras: m.compras, dinheiro: m.dinheiro, cartao: m.cartao, pix: m.pix,
+    fiadoVendido: m.fiado_vendido, fiadoRecebido: m.fiado_recebido,
+  }));
+
+  // Vendas: cada mês do período contra o mesmo mês do ano anterior.
+  const anoContraAno = meses.map((m) => ({
+    rotulo: rot(m), atual: m.vendas, anterior: porMes.get(deslocarMes(m.mes, -12))?.vendas ?? null,
+  }));
+
+  const ult = porMes.get(fechado);
+  const ant = porMes.get(deslocarMes(fechado, -1));
+  const anoPassado = porMes.get(deslocarMes(fechado, -12));
+
+  // Acumulado do ano (jan até o último mês fechado) contra o mesmo período do ano passado.
+  const anoCorr = fechado.slice(0, 4);
+  const acumula = (ano: string, ate: string) => todos.filter((m) => m.mes.startsWith(ano) && m.mes.slice(5) <= ate)
+    .reduce((a, m) => ({ vendas: a.vendas + m.vendas, despesas: a.despesas + m.despesas, lucro: a.lucro + m.lucro }), { vendas: 0, despesas: 0, lucro: 0 });
+  const acAtual = acumula(anoCorr, fechado.slice(5));
+  const acAnterior = acumula(String(Number(anoCorr) - 1), fechado.slice(5));
+
+  const totPeriodo = meses.reduce((a, m) => ({ vendas: a.vendas + m.vendas, despesas: a.despesas + m.despesas, lucro: a.lucro + m.lucro, compras: a.compras + m.compras }),
+    { vendas: 0, despesas: 0, lucro: 0, compras: 0 });
+
+  return (
+    <>
+      <Titulo>Análises</Titulo>
+      <nav aria-label="Período" className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-semibold uppercase tracking-wide text-stone-500">Período:</span>
+        {(Object.keys(PERIODOS) as Periodo[]).map((p) => (
+          <Link key={p} href={`/analises?periodo=${p}`} aria-current={p === periodo ? "page" : undefined}
+            className={cn("inline-flex min-h-10 items-center rounded-md border px-4 text-sm font-semibold",
+              p === periodo ? "border-grafite-900 bg-grafite-900 text-white" : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50")}>
+            {PERIODOS[p]}
+          </Link>
+        ))}
+        <span className="text-xs text-stone-500">* {nomeMes(mesAtual)} ainda em andamento</span>
+      </nav>
+
+      {/* Mês fechado em destaque, com comparações */}
+      <section aria-label={`Resultado de ${nomeMes(fechado)}`} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Destaque rotulo={`Receita · ${nomeMes(fechado)}`} valor={ult?.vendas} anterior={ant?.vendas} anoPassado={anoPassado?.vendas} melhorSobe />
+        <Destaque rotulo={`Despesas · ${nomeMes(fechado)}`} valor={ult?.despesas} anterior={ant?.despesas} anoPassado={anoPassado?.despesas} melhorSobe={false} />
+        <Destaque rotulo={`Lucro · ${nomeMes(fechado)}`} valor={ult?.lucro} anterior={ant?.lucro} anoPassado={anoPassado?.lucro} melhorSobe />
+        <Destaque rotulo={`Acumulado ${anoCorr} · vendas`} valor={acAtual.vendas} anoPassado={acAnterior.vendas || undefined} melhorSobe
+          nota={`jan a ${ABREV[Number(fechado.slice(5)) - 1]}; lucro ${brl(acAtual.lucro)}`} />
+      </section>
+
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-2">
+        <Cartao titulo="Receita × despesas por mês">
+          <Barras dados={dados} series={[
+            { chave: "vendas", nome: "Receita", cor: COR.s1 },
+            { chave: "despesas", nome: "Despesas", cor: COR.s2 },
+          ]} />
+        </Cartao>
+        <Cartao titulo="Lucro por mês">
+          <Barras dados={dados} series={[{ chave: "lucro", nome: "Lucro", cor: COR.s3 }]} />
+          <p className="mt-2 text-xs text-stone-500">Lucro = vendas do caixa − (boletos + gastos fixos + saídas da gaveta). Abaixo da linha do zero = mês no prejuízo.</p>
+        </Cartao>
+        <Cartao titulo="Crescimento das vendas: este ano × ano anterior">
+          <Linhas dados={anoContraAno} series={[
+            { chave: "atual", nome: "Vendas no mês", cor: COR.s1 },
+            { chave: "anterior", nome: "Mesmo mês do ano anterior", cor: COR.neutro, tracejado: true },
+          ]} />
+        </Cartao>
+        <Cartao titulo="Para onde vai o dinheiro (despesas)">
+          <Barras empilhado dados={dados} series={[
+            { chave: "boletos", nome: "Boletos", cor: COR.s1 },
+            { chave: "fixos", nome: "Gastos fixos", cor: COR.s2 },
+            { chave: "saida", nome: "Saídas da gaveta", cor: COR.s3 },
+          ]} />
+        </Cartao>
+        <Cartao titulo="Compras de mercadoria por mês">
+          <Barras dados={dados} series={[{ chave: "compras", nome: "Compras", cor: COR.s2 }]} />
+          <p className="mt-2 text-xs text-stone-500">Soma de preço de compra × quantidade lançados em Produtos (no período: {brl(totPeriodo.compras)}).</p>
+        </Cartao>
+        <Cartao titulo="Gasto com compras por categoria (período)">
+          {categorias.length ? (
+            <BarrasHorizontais dados={categorias.slice(0, 12).map((c) => ({ nome: c.categoria, valor: c.total }))} />
+          ) : <p className="text-sm text-stone-500">Nenhuma compra no período.</p>}
+        </Cartao>
+        <Cartao titulo="Como os clientes pagam">
+          <Barras empilhado dados={dados} series={[
+            { chave: "dinheiro", nome: "Dinheiro", cor: COR.s1 },
+            { chave: "cartao", nome: "Cartão", cor: COR.s2 },
+            { chave: "pix", nome: "Pix", cor: COR.s3 },
+          ]} />
+        </Cartao>
+        <Cartao titulo="Fiado: vendido × recebido">
+          <Barras dados={dados} series={[
+            { chave: "fiadoVendido", nome: "Fiado vendido", cor: COR.s2 },
+            { chave: "fiadoRecebido", nome: "Fiado recebido", cor: COR.s1 },
+          ]} />
+        </Cartao>
+      </div>
+
+      <Cartao titulo={`O que melhorou e o que piorou · ${nomeMes(fechado)}`}>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
+              <tr>
+                <th className="py-2">Indicador</th><th className="n">{curto(fechado)}</th>
+                <th className="n">vs. {curto(deslocarMes(fechado, -1))}</th><th className="n">vs. {curto(deslocarMes(fechado, -12))}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {INDICADORES.map((ind) => {
+                const v = (m?: MesCalculado) => (m ? (m[ind.chave] as number | null) : null);
+                const fmt = (x: number | null) => (x === null ? "—" : ind.formato === "pct" ? pct(x) : brl(x));
+                return (
+                  <tr key={ind.chave}>
+                    <td className="py-2.5 font-medium">{ind.nome}</td>
+                    <td className="n font-semibold">{fmt(v(ult))}</td>
+                    <td className="n"><Mudanca atual={v(ult)} base={v(ant)} melhorSobe={ind.melhorSobe} pontos={ind.formato === "pct"} /></td>
+                    <td className="n"><Mudanca atual={v(ult)} base={v(anoPassado)} melhorSobe={ind.melhorSobe} pontos={ind.formato === "pct"} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Cartao>
+
+      <Cartao titulo="Tabela mês a mês">
+        <details>
+          <summary className="inline-flex min-h-10 cursor-pointer items-center text-sm font-semibold text-marca-800">Ver os números de cada mês</summary>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[820px] text-sm">
+              <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
+                <tr><th className="py-2">Mês</th><th className="n">Receita</th><th className="n">Boletos</th><th className="n">Fixos</th><th className="n">Saídas</th><th className="n">Despesas</th><th className="n">Lucro</th><th className="n">Margem</th><th className="n">Compras</th></tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {[...meses].reverse().map((m) => (
+                  <tr key={m.mes}>
+                    <td className="py-2">{nomeMes(m.mes)}{m.mes === mesAtual && " *"}</td>
+                    <td className="n">{brl(m.vendas)}</td><td className="n">{brl(m.boletos)}</td><td className="n">{brl(m.fixos)}</td>
+                    <td className="n">{brl(m.saida_caixa)}</td><td className="n">{brl(m.despesas)}</td>
+                    <td className={cn("n font-semibold", m.lucro < 0 && "text-red-700")}>{brl(m.lucro)}</td>
+                    <td className="n">{pct(m.margem)}</td><td className="n">{brl(m.compras)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="border-t-2 border-stone-300 font-semibold">
+                <tr><td className="py-2">Total do período</td><td className="n">{brl(totPeriodo.vendas)}</td><td colSpan={3} /><td className="n">{brl(totPeriodo.despesas)}</td><td className="n">{brl(totPeriodo.lucro)}</td><td className="n">{pct(totPeriodo.vendas ? totPeriodo.lucro / totPeriodo.vendas : null)}</td><td className="n">{brl(totPeriodo.compras)}</td></tr>
+              </tfoot>
+            </table>
+          </div>
+        </details>
+        <p className="mt-2 text-xs text-stone-500">Boletos e gastos fixos começam em janeiro de 2026 (antes disso só há vendas e saídas do caixa), então o lucro de 2025 aparece maior do que foi.</p>
+      </Cartao>
+    </>
+  );
+}
+
+function Destaque({ rotulo, valor, anterior, anoPassado, melhorSobe, nota }:
+  { rotulo: string; valor?: number; anterior?: number; anoPassado?: number; melhorSobe: boolean; nota?: string }) {
+  return (
+    <div className="rounded-lg border border-stone-200 border-t-4 border-t-marca-600 bg-white p-4 shadow-sm lg:p-5">
+      <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{rotulo}</p>
+      <p className="mt-1 font-display text-3xl font-bold tabular-nums lg:text-4xl">{valor === undefined ? "—" : brl(valor)}</p>
+      <div className="mt-2 grid gap-1 text-sm">
+        {anterior !== undefined && <p>vs. mês anterior: <Mudanca atual={valor ?? null} base={anterior} melhorSobe={melhorSobe} /></p>}
+        {anoPassado !== undefined && <p>vs. ano passado: <Mudanca atual={valor ?? null} base={anoPassado} melhorSobe={melhorSobe} /></p>}
+        {nota && <p className="text-xs text-stone-500">{nota}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Variação com seta + palavra (não depende só da cor). */
+function Mudanca({ atual, base, melhorSobe, pontos }: { atual: number | null; base: number | null; melhorSobe: boolean; pontos?: boolean }) {
+  if (atual === null || base === null) return <span className="text-stone-400">—</span>;
+  const delta = pontos ? atual - base : variacao(atual, base);
+  if (delta === null) return <span className="text-stone-400">—</span>;
+  if (Math.abs(delta) < 0.005) return <span className="text-stone-600">= estável</span>;
+  const subiu = delta > 0;
+  const bom = subiu === melhorSobe;
+  const texto = pontos
+    ? `${subiu ? "+" : "−"}${Math.abs(delta * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} p.p.`
+    : `${subiu ? "+" : "−"}${Math.abs(delta * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+  return (
+    <span className={cn("font-semibold whitespace-nowrap", bom ? "text-green-700" : "text-red-700")}>
+      {subiu ? "▲" : "▼"} {texto} <span className="font-normal">({bom ? "melhorou" : "piorou"})</span>
+    </span>
+  );
+}

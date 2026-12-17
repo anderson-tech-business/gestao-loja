@@ -145,3 +145,31 @@ export function saldoPorCliente(linhas: SaldoMes[]) {
     .filter((c) => c.total > 0)
     .sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome));
 }
+
+// ---------------------------------------------------------------- análises
+export type MesAnalise = {
+  mes: string; vendas: number; dinheiro: number; cartao: number; pix: number;
+  fiado_vendido: number; fiado_recebido: number; saida_caixa: number; dias_caixa: number;
+  boletos: number; fixos: number; compras: number; venda_potencial: number;
+};
+
+export type MesCalculado = MesAnalise & { despesas: number; lucro: number; margem: number | null; ticketDia: number | null };
+
+/** Despesas = boletos + gastos fixos + saídas da gaveta. Lucro = vendas − despesas (resultado de caixa). */
+export function calcularMes(m: MesAnalise): MesCalculado {
+  const despesas = r2(m.boletos + m.fixos + m.saida_caixa);
+  const lucro = r2(m.vendas - despesas);
+  return {
+    ...m, despesas, lucro,
+    margem: m.vendas > 0 ? lucro / m.vendas : null,
+    ticketDia: m.dias_caixa > 0 ? m.vendas / m.dias_caixa : null,
+  };
+}
+
+/** Variação relativa entre dois valores; null quando a base é zero. */
+export function variacao(atual: number, anterior: number): number | null {
+  if (!anterior) return null;
+  return (atual - anterior) / Math.abs(anterior);
+}
+
+

@@ -41,7 +41,7 @@ export default async function CaixaPage({ searchParams }: PageProps<"/caixa">) {
               <tbody className="divide-y divide-stone-100">
                 {r.linhas.map((d) => (
                   <tr key={d.data} className="hover:bg-stone-50">
-                    <td className="py-2"><Link href={`/caixa/dia/${d.data}`} className="text-emerald-800 hover:underline">{diaMes(d.data)}</Link></td>
+                    <td className="py-2"><Link href={`/caixa/dia/${d.data}`} className="text-marca-800 hover:underline">{diaMes(d.data)}</Link></td>
                     <td className="n">{num(d.dinheiro)}</td><td className="n">{num(d.cartao)}</td><td className="n">{num(d.pix)}</td>
                     <td className="n font-medium">{num(d.totalDia)}</td><td className="n">{num(d.pg_fiado)}</td>
                     <td className="n text-red-700">{num(d.saida)}</td><td className="n">{num(d.sangria)}</td>

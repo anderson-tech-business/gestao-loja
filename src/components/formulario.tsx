@@ -23,7 +23,7 @@ export function Formulario({
     <form ref={ref} action={enviar} className={cn("grid gap-3", className)}>
       {children}
       {estado?.erro && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{estado.erro}</p>}
-      {estado?.ok && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{estado.ok}</p>}
+      {estado?.ok && <p role="status" className="rounded-lg bg-marca-50 px-3 py-2 text-sm text-emerald-700">{estado.ok}</p>}
     </form>
   );
 }
@@ -33,7 +33,7 @@ export function Enviar({ children, variante = "primario", confirmar, className }
 }) {
   const { pending } = useFormStatus();
   const estilos = {
-    primario: "bg-emerald-700 text-white hover:bg-emerald-800",
+    primario: "bg-marca-700 text-white hover:bg-marca-800",
     secundario: "border border-stone-300 bg-white text-stone-800 hover:bg-stone-50",
     perigo: "border border-red-200 bg-white text-red-700 hover:bg-red-50",
   }[variante];

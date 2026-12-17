@@ -1,11 +1,40 @@
 @import "tailwindcss";
 
+/* Identidade: laranja de segurança + grafite + amarelo de sinalização (loja de material de construção). */
 @theme inline {
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+  --font-display: var(--font-barlow-condensed), var(--font-barlow), system-ui, sans-serif;
+
+  --color-marca-50: #fff7ed;
+  --color-marca-100: #ffedd5;
+  --color-marca-200: #fed7aa;
+  --color-marca-300: #fdba74;
+  --color-marca-500: #f97316;
+  --color-marca-600: #ea580c;
+  --color-marca-700: #c2410c; /* botões: 5,2:1 com texto branco */
+  --color-marca-800: #9a3412; /* links e texto de marca */
+  --color-marca-900: #7c2d12;
+
+  --color-grafite-700: #3f3f46;
+  --color-grafite-800: #27272a;
+  --color-grafite-900: #18181b;
+
+  --color-sinal: #facc15; /* amarelo de sinalização */
 }
 
 body {
   font-family: var(--font-sans);
+}
+
+h1, h2, .titulo-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+}
+
+/* Faixa zebrada (amarelo/grafite) sob o cabeçalho. */
+.faixa-obra {
+  height: 6px;
+  background: repeating-linear-gradient(-45deg, var(--color-sinal) 0 12px, var(--color-grafite-900) 12px 24px);
 }
 
 /* números alinhados nas tabelas */

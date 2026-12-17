@@ -60,7 +60,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
                     </span>
                   </div>
                   <details className="mt-1">
-                    <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm text-emerald-800">Editar</summary>
+                    <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm text-marca-800">Editar</summary>
                     <div className="mt-2 grid gap-2">
                       <FormCompra produtoId={id} hoje={hoje} compra={c} />
                       <div><BotaoAcao acao={excluirCompra} campos={{ id: c.id }} variante="perigo" confirmar="Excluir esta compra?">Excluir compra</BotaoAcao></div>

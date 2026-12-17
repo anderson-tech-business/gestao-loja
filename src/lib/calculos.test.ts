@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { boletosAmanha, intervalosCompras, lucroLiquido, margem, parcela, resumoCaixa, saldoPorCliente, situacaoBoletos, somatoriaUltimaCompra, totaisDia } from "./calculos";
-import { brl, dataBR, hojeISO, lerValor, limitesMes, plural, somarDias } from "./formato";
+import { boletosAmanha, calcularMes, variacao, intervalosCompras, lucroLiquido, margem, parcela, resumoCaixa, saldoPorCliente, situacaoBoletos, somatoriaUltimaCompra, totaisDia } from "./calculos";
+import { brl, dataBR, deslocarMes, hojeISO, lerValor, limitesMes, plural, somarDias } from "./formato";
 import { normalizar } from "./normalizar";
 
 describe("lucro líquido com 8% de imposto", () => {
@@ -149,5 +149,25 @@ describe("fiado por cliente (todos os meses)", () => {
     expect(plural(1, "boleto")).toBe("1 boleto");
     expect(plural(3, "cliente")).toBe("3 clientes");
     expect(plural(2, "mês", "meses")).toBe("2 meses");
+  });
+});
+
+describe("análises", () => {
+  const base = { mes: "2026-11", vendas: 1000, dinheiro: 0, cartao: 0, pix: 0, fiado_vendido: 0, fiado_recebido: 0, saida_caixa: 50, dias_caixa: 20, boletos: 600, fixos: 100, compras: 0, venda_potencial: 0 };
+  it("calcula despesas, lucro, margem e média por dia", () => {
+    const m = calcularMes(base);
+    expect(m.despesas).toBe(750);
+    expect(m.lucro).toBe(250);
+    expect(m.margem).toBeCloseTo(0.25);
+    expect(m.ticketDia).toBe(50);
+    expect(calcularMes({ ...base, vendas: 0, dias_caixa: 0 }).margem).toBeNull();
+  });
+  it("variação e deslocamento de mês", () => {
+    expect(variacao(110, 100)).toBeCloseTo(0.1);
+    expect(variacao(-50, -100)).toBeCloseTo(0.5);
+    expect(variacao(10, 0)).toBeNull();
+    expect(deslocarMes("2026-01", -1)).toBe("2025-12");
+    expect(deslocarMes("2026-11", -12)).toBe("2025-11");
+    expect(deslocarMes("2026-12", 1)).toBe("2027-01");
   });
 });

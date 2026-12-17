@@ -35,7 +35,7 @@ export function FormDia({ data, valores }: { data: string; valores: Record<strin
         <fieldset key={g.titulo} className="grid gap-2">
           <legend className="mb-1 text-sm font-semibold text-stone-800">{g.titulo}</legend>
           {g.ajuda && <p className="-mt-1 text-xs text-stone-500">{g.ajuda}</p>}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {g.campos.map(([k, rotulo]) => (
               <Campo key={k} rotulo={rotulo}>
                 <input name={k} inputMode="decimal" enterKeyHint="next" autoComplete="off" value={v[k]}
