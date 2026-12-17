@@ -30,6 +30,11 @@ Deno.serve(async (req) => {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: quem } = await servico.auth.getUser(token);
   if (!quem.user) return resposta({ erro: "Não autenticado" }, 401);
+  // Exige sessão confirmada com o app autenticador (AAL2). O token já foi validado acima.
+  try {
+    const carga = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    if (carga.aal !== "aal2") return resposta({ erro: "Confirme o código do autenticador" }, 403);
+  } catch { return resposta({ erro: "Não autenticado" }, 401); }
   const { data: perfil } = await servico.from("perfis").select("admin, ativo").eq("user_id", quem.user.id).maybeSingle();
   if (!perfil?.admin || !perfil.ativo) return resposta({ erro: "Só administradores podem gerenciar usuários" }, 403);
 
@@ -67,6 +72,14 @@ Deno.serve(async (req) => {
     if (senha.length < 8) return resposta({ erro: "A senha precisa ter pelo menos 8 caracteres" }, 400);
     const { error } = await servico.auth.admin.updateUserById(alvo, { password: senha });
     return error ? resposta({ erro: "Não foi possível trocar a senha" }, 400) : resposta({ ok: true });
+  }
+
+  if (acao === "zerar_mfa") {
+    if (alvo === quem.user.id) return resposta({ erro: "Você não pode zerar o próprio autenticador" }, 400);
+    const { data, error } = await servico.auth.admin.mfa.listFactors({ userId: alvo });
+    if (error) return resposta({ erro: "Não foi possível zerar" }, 400);
+    for (const f of data?.factors ?? []) await servico.auth.admin.mfa.deleteFactor({ id: f.id, userId: alvo });
+    return resposta({ ok: true });
   }
 
   return resposta({ erro: "Ação desconhecida" }, 400);

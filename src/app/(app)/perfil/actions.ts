@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { falha, sucesso, validar, type Estado } from "@/lib/acao";
 import { MODULOS, exigirAdmin, type Modulo, type Nivel } from "@/lib/permissoes";
+import { codigoValido, conferirCodigo, fatorVerificado } from "@/lib/mfa";
 import { exigirUsuario } from "@/lib/supabase/server";
 
 const zSenha = z.string().min(8, "A senha precisa ter pelo menos 8 caracteres").max(72);
@@ -46,7 +47,11 @@ export async function trocarMinhaSenha(_: Estado, fd: FormData): Promise<Estado>
   const v = validar(z.object({ senha: zSenha, confirmar: z.string() }), fd);
   if ("erro" in v) return falha(v.erro);
   if (v.dados.senha !== v.dados.confirmar) return falha("As duas senhas não são iguais.");
+  const codigo = fd.get("codigo");
+  if (!codigoValido(codigo)) return falha("Digite o código de 6 números do app autenticador.");
   const { sb } = await exigirUsuario();
+  const fator = await fatorVerificado(sb);
+  if (!fator || !(await conferirCodigo(sb, fator.id, codigo.replace(/\s/g, "")))) return falha("Código do autenticador incorreto ou vencido.");
   const { error } = await sb.auth.updateUser({ password: v.dados.senha });
   if (error) return falha(error.message.includes("different") ? "A nova senha precisa ser diferente da atual." : "Não foi possível trocar a senha.");
   return sucesso("Senha trocada.");
@@ -96,4 +101,11 @@ export async function removerUsuario(_: Estado, fd: FormData): Promise<Estado> {
   if (erro) return falha(erro);
   revalidatePath("/perfil");
   return sucesso("Usuário removido.");
+}
+
+export async function zerarAutenticador(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ user_id: zUuid }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const erro = await funcaoAdmin({ acao: "zerar_mfa", user_id: v.dados.user_id });
+  return erro ? falha(erro) : sucesso("Autenticador zerado. No próximo acesso a pessoa cadastra um novo.");
 }

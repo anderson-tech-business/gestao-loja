@@ -60,3 +60,9 @@ Ficam em `src/lib/calculos.ts` (testadas) e são espelhadas nas views/colunas ge
 - Indicadores usam o lucro de 12 meses e o "balanço" informado pela admin (`configuracoes` com chaves `neg_*`). O fiado a receber entra sozinho; o estoque, se não for informado, é estimado pelo cadastro.
 - Lucro = vendas do caixa − (boletos + gastos fixos + saídas da gaveta). Comparações de despesas e lucro só usam meses que já tinham boletos/gastos fixos (a partir de 2026).
 - Valores fora do normal na análise por produto (custo +300%, margem impossível) saem dos gráficos e aparecem em "Conferir cadastro".
+
+## Verificação em duas etapas (MFA, migration `20261219000001`)
+- Obrigatória para todos: depois da senha, o código de 6 números de um app autenticador (TOTP do Supabase Auth). No primeiro acesso a pessoa cadastra o app em `/mfa` (QR Code).
+- Três camadas: o `proxy.ts` manda sessões sem AAL2 para `/mfa`; `exigirUsuario()` repete a checagem; no banco, a política restritiva `exige_mfa` em todas as tabelas só libera dados quando o JWT tem `aal = aal2`. A Edge Function também exige AAL2.
+- Trocar a senha pede um código novo do autenticador.
+- Perdeu o celular: a administradora usa "Zerar autenticador" no Perfil (Edge Function `zerar_mfa`) e a pessoa cadastra outro no próximo acesso. Se a própria administradora perder, remover o fator em Authentication → Users no painel do Supabase.

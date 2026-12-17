@@ -3,7 +3,7 @@ import { Abrir, Campo, Cartao, Titulo, inputCls } from "@/components/ui";
 import { dataBR } from "@/lib/formato";
 import { MODULOS, meuPerfil, type Perfil } from "@/lib/permissoes";
 import { exigirUsuario } from "@/lib/supabase/server";
-import { criarUsuario, redefinirSenha, removerUsuario, salvarMeuNome, salvarPermissoes, trocarMinhaSenha } from "./actions";
+import { criarUsuario, redefinirSenha, removerUsuario, salvarMeuNome, salvarPermissoes, trocarMinhaSenha, zerarAutenticador } from "./actions";
 
 export const metadata = { title: "Perfil — Gestão da Loja" };
 
@@ -29,6 +29,8 @@ export default async function PerfilPage() {
           <Formulario acao={trocarMinhaSenha}>
             <Campo rotulo="Nova senha (mínimo 8)"><input name="senha" type="password" autoComplete="new-password" minLength={8} required className={inputCls} /></Campo>
             <Campo rotulo="Repita a nova senha"><input name="confirmar" type="password" autoComplete="new-password" minLength={8} required className={inputCls} /></Campo>
+            <Campo rotulo="Código do app autenticador"><input name="codigo" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required className={`${inputCls} tracking-[0.3em]`} /></Campo>
+            <p className="text-xs text-stone-600">Por segurança, a troca de senha pede o código de 6 números do app.</p>
             <Enviar>Trocar senha</Enviar>
           </Formulario>
         </Cartao>
@@ -74,7 +76,9 @@ export default async function PerfilPage() {
                           <Campo rotulo="Nova senha para este usuário"><input name="senha" type="text" minLength={8} required autoComplete="off" className={inputCls} /></Campo>
                           <Enviar variante="secundario">Redefinir senha</Enviar>
                         </Formulario>
-                        <div className="self-end">
+                        <div className="flex flex-wrap items-end gap-2 self-end">
+                          <BotaoAcao acao={zerarAutenticador} campos={{ user_id: u.user_id }}
+                            confirmar={`Zerar o autenticador de ${u.email}? No próximo acesso a pessoa vai cadastrar um novo app.`}>Zerar autenticador</BotaoAcao>
                           <BotaoAcao acao={removerUsuario} campos={{ user_id: u.user_id }} variante="perigo"
                             confirmar={`Remover ${u.email}? A pessoa perde o acesso e isso não pode ser desfeito.`}>Remover usuário</BotaoAcao>
                         </div>

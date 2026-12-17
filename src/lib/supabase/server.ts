@@ -27,5 +27,8 @@ export async function exigirUsuario() {
   const sb = await criarSupabase();
   const { data } = await sb.auth.getUser();
   if (!data.user) redirect("/login");
+  // Defesa extra além do proxy e do banco: sem o código do autenticador, nada de dados.
+  const { data: nivel } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (nivel?.currentLevel !== "aal2") redirect("/mfa");
   return { sb, usuario: data.user };
 }

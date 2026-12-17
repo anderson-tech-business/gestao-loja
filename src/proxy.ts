@@ -24,6 +24,24 @@ export async function proxy(request: NextRequest) {
     destino.search = "";
     return NextResponse.redirect(destino);
   }
+  // Verificação em duas etapas: sem AAL2 (código do autenticador), só a tela /mfa.
+  if (data.user && !emLogin) {
+    const emMfa = request.nextUrl.pathname.startsWith("/mfa");
+    const { data: nivel } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    const verificado = nivel?.currentLevel === "aal2";
+    if (!verificado && !emMfa) {
+      const destino = request.nextUrl.clone();
+      destino.pathname = "/mfa";
+      destino.search = "";
+      return NextResponse.redirect(destino);
+    }
+    if (verificado && emMfa) {
+      const destino = request.nextUrl.clone();
+      destino.pathname = "/";
+      destino.search = "";
+      return NextResponse.redirect(destino);
+    }
+  }
   if (data.user && emLogin) {
     const destino = request.nextUrl.clone();
     destino.pathname = "/";
