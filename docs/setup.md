@@ -23,3 +23,15 @@ Node 23.6.0 · npm (o pnpm não está instalado) · Python 3.13 · Docker 29.7.2
 - `.env*` ignorados (exceto `.env.example`). `planilhas/` e `scripts/saida/` ignorados (dados de clientes).
 - Cadastro público desligado em `supabase/config.jsonc` (`enable_signup: false`). Desligue também no painel de produção.
 - RLS ligado em todas as tabelas, com acesso apenas a `authenticated`.
+
+## Produção (17/12/2026)
+- App: Vercel, projeto `gestao-loja` (equipe "Anderson's projects"), deploy automático a cada push na `main` do repositório `anderson-tech-business/gestao-loja`.
+- Banco: projeto Supabase `gestao-loja` criado direto no supabase.com (ref `vmfmkbazrjjmmencdqhy`, região sa-east-1), separado da integração do Marketplace.
+- Auth em produção: cadastro público desligado, senha mínima 8, `site_url` = URL da Vercel. Ajustado com um config mínimo (só esses três itens) para não sobrescrever confirmação de e-mail e MFA do projeto.
+- Variáveis na Vercel: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (chave publishable). A `service_role` não fica na Vercel.
+- Senha do banco e URL do pooler ficam só no `.env.local` (`PROD_SUPABASE_DB_PASSWORD`, `PROD_DATABASE_URL`).
+- Importação em produção rodada em 17/12/2026 com os mesmos totais do teste local.
+
+## CI/CD
+- `.github/workflows/ci.yml`: lint, typecheck, testes e build em todo push/PR.
+- Migrations: na `main`, roda `supabase db push` se existirem os secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` e `SUPABASE_PROJECT_REF` no GitHub. Sem eles, o passo é pulado com aviso.
