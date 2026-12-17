@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { erroBanco, falha, sucesso, validar, zData, zId, zTexto, zValor, type Estado } from "@/lib/acao";
 import { exigirUsuario } from "@/lib/supabase/server";
-import { brl, hojeISO, limitesMes } from "@/lib/formato";
+import { brl, hojeISO, limitesMes, plural } from "@/lib/formato";
 
 const atualizar = () => { revalidatePath("/saidas", "layout"); revalidatePath("/", "layout"); };
 
@@ -21,7 +21,13 @@ export async function salvarBoleto(_: Estado, fd: FormData): Promise<Estado> {
   if ("erro" in v) return falha(v.erro);
   const { sb } = await exigirUsuario();
   const pago = v.dados.pago === "on";
-  const linha = { descricao: v.dados.descricao.replace(/\s+/g, " "), valor: v.dados.valor, vencimento: v.dados.vencimento, pago, pago_em: pago ? hojeISO() : null };
+  // Na edição, um boleto que já estava pago mantém a data real do pagamento.
+  let pagoEm: string | null = pago ? hojeISO() : null;
+  if (pago && v.dados.id) {
+    const { data: atual } = await sb.from("boletos").select("pago, pago_em").eq("id", v.dados.id).maybeSingle();
+    if (atual?.pago && atual.pago_em) pagoEm = atual.pago_em;
+  }
+  const linha = { descricao: v.dados.descricao.replace(/\s+/g, " "), valor: v.dados.valor, vencimento: v.dados.vencimento, pago, pago_em: pagoEm };
   const { error } = v.dados.id
     ? await sb.from("boletos").update(linha).eq("id", v.dados.id)
     : await sb.from("boletos").insert(linha);
@@ -86,10 +92,13 @@ export async function gerarFixosMes(_: Estado, fd: FormData): Promise<Estado> {
     gasto_fixo_id: f.id, mes: `${v.dados.mes}-01`, valor: f.valor,
     vencimento: `${v.dados.mes}-${String(Math.min(f.dia_vencimento, ultimoDia)).padStart(2, "0")}`,
   }));
-  const r = await sb.from("gastos_fixos_mes").upsert(linhas, { onConflict: "gasto_fixo_id,mes", ignoreDuplicates: true });
+  // ignoreDuplicates = ON CONFLICT DO NOTHING: o retorno traz só as linhas criadas agora.
+  const r = await sb.from("gastos_fixos_mes").upsert(linhas, { onConflict: "gasto_fixo_id,mes", ignoreDuplicates: true }).select("id");
   if (r.error) return falha(erroBanco(r.error));
   atualizar();
-  return sucesso(`${linhas.length} gastos fixos lançados no mês.`);
+  const novos = r.data?.length ?? 0;
+  if (novos === 0) return sucesso("Os gastos fixos deste mês já estavam lançados.");
+  return sucesso(`${plural(novos, "gasto fixo lançado", "gastos fixos lançados")} no mês.`);
 }
 
 export async function salvarFixoMes(_: Estado, fd: FormData): Promise<Estado> {
