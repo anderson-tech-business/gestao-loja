@@ -173,3 +173,112 @@ export function variacao(atual: number, anterior: number): number | null {
 }
 
 
+
+// ---------------------------------------------------------------- análise por produto
+export type LinhaProdutoMes = {
+  produto_id: number; nome: string; categoria: string; fornecedor: string | null; mes: string;
+  gasto: number; venda_potencial: number; quantidade: number; compras: number; custo_medio: number;
+};
+
+export type ResumoProduto = {
+  produto_id: number; nome: string; categoria: string; fornecedor: string | null;
+  gasto: number; quantidade: number; compras: number; meses: number;
+  margemBruta: number | null; custoInicial: number; custoFinal: number; aumentoCusto: number | null;
+};
+
+/** Junta os meses de cada produto: gasto, quantidade, margem bruta (antes do imposto) e variação do custo no período. */
+export function resumirProdutos(linhas: LinhaProdutoMes[]): ResumoProduto[] {
+  const mapa = new Map<number, ResumoProduto & { venda: number; primeiroMes: string; ultimoMes: string }>();
+  for (const l of linhas) {
+    const r = mapa.get(l.produto_id);
+    if (!r) {
+      mapa.set(l.produto_id, {
+        produto_id: l.produto_id, nome: l.nome, categoria: l.categoria, fornecedor: l.fornecedor,
+        gasto: l.gasto, quantidade: l.quantidade, compras: l.compras, meses: 1, venda: l.venda_potencial,
+        margemBruta: null, custoInicial: l.custo_medio, custoFinal: l.custo_medio, aumentoCusto: null,
+        primeiroMes: l.mes, ultimoMes: l.mes,
+      });
+      continue;
+    }
+    r.gasto += l.gasto; r.quantidade += l.quantidade; r.compras += l.compras; r.meses += 1; r.venda += l.venda_potencial;
+    if (l.mes < r.primeiroMes) { r.primeiroMes = l.mes; r.custoInicial = l.custo_medio; }
+    if (l.mes > r.ultimoMes) { r.ultimoMes = l.mes; r.custoFinal = l.custo_medio; }
+  }
+  return [...mapa.values()].map(({ venda, ...r }) => ({
+    produto_id: r.produto_id, nome: r.nome, categoria: r.categoria, fornecedor: r.fornecedor,
+    gasto: r2(r.gasto), quantidade: r.quantidade, compras: r.compras, meses: r.meses,
+    custoInicial: r.custoInicial, custoFinal: r.custoFinal,
+    margemBruta: venda > 0 ? (venda - r.gasto) / venda : null,
+    aumentoCusto: r.meses > 1 && r.custoInicial > 0 ? r.custoFinal / r.custoInicial - 1 : null,
+  }));
+}
+
+/** Curva ABC: quantos itens (do maior para o menor) somam até `corte` (padrão 80%) do total. */
+export function contarClasseA(valores: number[], corte = 0.8): number {
+  const ordenados = [...valores].sort((a, b) => b - a);
+  const total = ordenados.reduce((a, v) => a + v, 0);
+  let acumulado = 0;
+  let n = 0;
+  for (const v of ordenados) {
+    if (acumulado >= total * corte) break;
+    acumulado += v;
+    n++;
+  }
+  return n;
+}
+
+// ---------------------------------------------------------------- indicadores do negócio
+export type ParametrosNegocio = {
+  estoque: number;          // valor do estoque a preço de custo
+  caixaBanco: number;       // dinheiro em caixa e no banco
+  fiadoReceber: number;     // contas a receber (fiado em aberto)
+  outrosAtivos: number;     // equipamentos, veículos, imóvel próprio etc.
+  dividas: number;          // empréstimos, financiamentos, fornecedores a pagar
+  capitalInvestido: number; // quanto o dono colocou no negócio (0 = usar patrimônio + dívidas)
+  multiploLucro: number;    // valuation = lucro anual × múltiplo
+  valorMercado: number;     // preço pelo qual a loja seria vendida (0 = usar o valuation)
+};
+
+export type Indicadores = {
+  ativoTotal: number; patrimonioLiquido: number; capitalInvestido: number;
+  roa: number | null; roe: number | null; roic: number | null;
+  margemLiquida: number | null; giroAtivo: number | null;
+  valuationLucro: number | null; valorReferencia: number | null; pl: number | null; paybackAnos: number | null;
+};
+
+const div = (a: number, b: number) => (b > 0 ? a / b : null);
+
+/** Indicadores anuais: lucro e receita dos últimos 12 meses contra o balanço informado. */
+export function calcularIndicadores(lucro12: number, receita12: number, p: ParametrosNegocio): Indicadores {
+  const ativoTotal = p.estoque + p.caixaBanco + p.fiadoReceber + p.outrosAtivos;
+  const patrimonioLiquido = ativoTotal - p.dividas;
+  const capitalInvestido = p.capitalInvestido > 0 ? p.capitalInvestido : patrimonioLiquido + p.dividas;
+  const valuationLucro = lucro12 > 0 && p.multiploLucro > 0 ? lucro12 * p.multiploLucro : null;
+  const valorReferencia = p.valorMercado > 0 ? p.valorMercado : valuationLucro;
+  return {
+    ativoTotal, patrimonioLiquido, capitalInvestido,
+    roa: div(lucro12, ativoTotal),
+    roe: div(lucro12, patrimonioLiquido),
+    roic: div(lucro12, capitalInvestido),
+    margemLiquida: div(lucro12, receita12),
+    giroAtivo: div(receita12, ativoTotal),
+    valuationLucro, valorReferencia,
+    pl: valorReferencia !== null && lucro12 > 0 ? valorReferencia / lucro12 : null,
+    paybackAnos: lucro12 > 0 ? capitalInvestido / lucro12 : null,
+  };
+}
+
+const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+/** Média de vendas por dia da semana (só dias com caixa lançado). */
+export function mediaPorDiaSemana(dias: { data: string; total: number }[]) {
+  const soma = Array(7).fill(0) as number[];
+  const qtd = Array(7).fill(0) as number[];
+  for (const d of dias) {
+    const [a, m, dd] = d.data.split("-").map(Number);
+    const ds = new Date(Date.UTC(a, m - 1, dd)).getUTCDay();
+    soma[ds] += d.total;
+    qtd[ds] += 1;
+  }
+  return DIAS_SEMANA.map((nome, i) => ({ nome, media: qtd[i] ? soma[i] / qtd[i] : 0, dias: qtd[i] }));
+}

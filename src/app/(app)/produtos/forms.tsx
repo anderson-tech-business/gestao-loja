@@ -18,6 +18,7 @@ export function FormNovoProduto({ categorias, categoriaAtual, hoje }: { categori
       </Campo>
       <Campo rotulo="…ou nova categoria"><input name="nova_categoria" className={inputCls} /></Campo>
       <Campo rotulo="Nome do produto" className="sm:col-span-2"><input name="nome" required className={inputCls} /></Campo>
+      <CamposCadastro />
       <p className="text-xs text-stone-500 sm:col-span-2">Primeira compra (opcional):</p>
       <CamposCompra hoje={hoje} obrigatorio={false} />
       <Enviar className="sm:col-span-2">Cadastrar produto</Enviar>
@@ -49,9 +50,33 @@ export function FormCompra({ produtoId, hoje, compra }: { produtoId: number; hoj
   );
 }
 
-export function FormProduto({ produto, categorias }: { produto: { id: number; nome: string; categoria_id: number }; categorias: Categoria[] }) {
+export type Cadastro = {
+  codigo: string | null; unidade: string; fornecedor: string | null; estoque_atual: number | null;
+  estoque_minimo: number | null; observacao: string | null; ativo: boolean;
+};
+
+/** Código, unidade, fornecedor, estoque e observação (usado no novo produto e na edição). */
+function CamposCadastro({ p }: { p?: Cadastro }) {
+  const q = (n: number | null | undefined) => (n == null ? "" : dec(n));
   return (
-    <Formulario acao={renomearProduto} limparAoSalvar={false} className="sm:grid-cols-[1fr_220px_auto]">
+    <>
+      <Campo rotulo="Código / referência"><input name="codigo" defaultValue={p?.codigo ?? ""} maxLength={40} className={inputCls} /></Campo>
+      <Campo rotulo="Unidade (UN, KG, M, SC, CX…)"><input name="unidade" defaultValue={p?.unidade ?? "UN"} maxLength={10} className={inputCls} /></Campo>
+      <Campo rotulo="Fornecedor"><input name="fornecedor" list="fornecedores" defaultValue={p?.fornecedor ?? ""} maxLength={120} className={inputCls} /></Campo>
+      <div className="grid grid-cols-2 gap-3">
+        <Campo rotulo="Estoque atual"><input name="estoque_atual" inputMode="decimal" defaultValue={q(p?.estoque_atual)} className={inputCls} /></Campo>
+        <Campo rotulo="Estoque mínimo"><input name="estoque_minimo" inputMode="decimal" defaultValue={q(p?.estoque_minimo)} className={inputCls} /></Campo>
+      </div>
+      <Campo rotulo="Observação" className="sm:col-span-2"><input name="observacao" defaultValue={p?.observacao ?? ""} maxLength={500} className={inputCls} /></Campo>
+    </>
+  );
+}
+
+export function FormProduto({ produto, categorias, fornecedores = [] }: {
+  produto: { id: number; nome: string; categoria_id: number } & Cadastro; categorias: Categoria[]; fornecedores?: string[];
+}) {
+  return (
+    <Formulario acao={renomearProduto} limparAoSalvar={false} className="sm:grid-cols-2">
       <input type="hidden" name="id" value={produto.id} />
       <Campo rotulo="Nome"><input name="nome" defaultValue={produto.nome} required className={inputCls} /></Campo>
       <Campo rotulo="Categoria">
@@ -59,7 +84,12 @@ export function FormProduto({ produto, categorias }: { produto: { id: number; no
           {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
         </select>
       </Campo>
-      <div className="flex items-end"><Enviar variante="secundario">Salvar</Enviar></div>
+      <CamposCadastro p={produto} />
+      <datalist id="fornecedores">{fornecedores.map((f) => <option key={f} value={f} />)}</datalist>
+      <label className="flex min-h-10 items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="ativo" defaultChecked={produto.ativo} className="size-5" /> Produto ativo (desmarque se a loja parou de vender)
+      </label>
+      <Enviar variante="secundario" className="sm:col-span-2">Salvar cadastro</Enviar>
     </Formulario>
   );
 }

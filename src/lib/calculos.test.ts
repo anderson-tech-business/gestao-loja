@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boletosAmanha, calcularMes, variacao, intervalosCompras, lucroLiquido, margem, parcela, resumoCaixa, saldoPorCliente, situacaoBoletos, somatoriaUltimaCompra, totaisDia } from "./calculos";
+import { boletosAmanha, calcularMes, resumirProdutos, contarClasseA, calcularIndicadores, mediaPorDiaSemana, variacao, intervalosCompras, lucroLiquido, margem, parcela, resumoCaixa, saldoPorCliente, situacaoBoletos, somatoriaUltimaCompra, totaisDia } from "./calculos";
 import { brl, dataBR, deslocarMes, hojeISO, lerValor, limitesMes, plural, somarDias } from "./formato";
 import { normalizar } from "./normalizar";
 
@@ -169,5 +169,67 @@ describe("análises", () => {
     expect(deslocarMes("2026-01", -1)).toBe("2025-12");
     expect(deslocarMes("2026-11", -12)).toBe("2025-11");
     expect(deslocarMes("2026-12", 1)).toBe("2027-01");
+  });
+});
+
+describe("resumirProdutos", () => {
+  it("soma meses, calcula margem bruta e aumento de custo", () => {
+    const base = { nome: "CIMENTO", categoria: "SACARIA", fornecedor: null, compras: 1 };
+    const r = resumirProdutos([
+      { ...base, produto_id: 1, mes: "2026-01", gasto: 100, venda_potencial: 150, quantidade: 10, custo_medio: 10 },
+      { ...base, produto_id: 1, mes: "2026-03", gasto: 120, venda_potencial: 160, quantidade: 10, custo_medio: 12 },
+      { ...base, produto_id: 2, mes: "2026-02", gasto: 50, venda_potencial: 0, quantidade: 5, custo_medio: 10 },
+    ]);
+    const p1 = r.find((x) => x.produto_id === 1)!;
+    expect(p1.gasto).toBe(220);
+    expect(p1.quantidade).toBe(20);
+    expect(p1.meses).toBe(2);
+    expect(p1.margemBruta).toBeCloseTo(90 / 310);
+    expect(p1.aumentoCusto).toBeCloseTo(0.2);
+    const p2 = r.find((x) => x.produto_id === 2)!;
+    expect(p2.margemBruta).toBeNull();
+    expect(p2.aumentoCusto).toBeNull();
+  });
+});
+
+describe("contarClasseA", () => {
+  it("conta os itens que fazem 80% do total", () => {
+    expect(contarClasseA([50, 30, 10, 5, 5])).toBe(2);
+    expect(contarClasseA([10, 10, 10, 10, 10])).toBe(4);
+    expect(contarClasseA([])).toBe(0);
+  });
+});
+
+describe("calcularIndicadores", () => {
+  const p = { estoque: 60000, caixaBanco: 20000, fiadoReceber: 20000, outrosAtivos: 0, dividas: 20000, capitalInvestido: 0, multiploLucro: 3, valorMercado: 0 };
+  it("calcula ROA, ROE, ROIC, margem, valuation e P/L", () => {
+    const i = calcularIndicadores(40000, 400000, p);
+    expect(i.ativoTotal).toBe(100000);
+    expect(i.patrimonioLiquido).toBe(80000);
+    expect(i.roa).toBeCloseTo(0.4);
+    expect(i.roe).toBeCloseTo(0.5);
+    expect(i.roic).toBeCloseTo(0.4);
+    expect(i.margemLiquida).toBeCloseTo(0.1);
+    expect(i.giroAtivo).toBeCloseTo(4);
+    expect(i.valuationLucro).toBe(120000);
+    expect(i.pl).toBeCloseTo(3);
+    expect(i.paybackAnos).toBeCloseTo(2.5);
+  });
+  it("prejuízo ou patrimônio negativo não gera divisão enganosa", () => {
+    const i = calcularIndicadores(-5000, 100000, { ...p, dividas: 200000 });
+    expect(i.valuationLucro).toBeNull();
+    expect(i.pl).toBeNull();
+    expect(i.roe).toBeNull();
+    expect(i.paybackAnos).toBeNull();
+    expect(calcularIndicadores(10000, 100000, { ...p, valorMercado: 50000 }).pl).toBeCloseTo(5);
+  });
+});
+
+describe("mediaPorDiaSemana", () => {
+  it("agrupa pela data (17/12/2026 é quinta)", () => {
+    const r = mediaPorDiaSemana([{ data: "2026-12-17", total: 100 }, { data: "2026-12-10", total: 300 }, { data: "2026-12-13", total: 50 }]);
+    expect(r[4]).toEqual({ nome: "Qui", media: 200, dias: 2 });
+    expect(r[0].media).toBe(50);
+    expect(r[1].dias).toBe(0);
   });
 });

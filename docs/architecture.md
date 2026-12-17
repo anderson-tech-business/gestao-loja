@@ -46,3 +46,17 @@ Ficam em `src/lib/calculos.ts` (testadas) e são espelhadas nas views/colunas ge
 - **SAIDAS 2026:** boletos em A/B/C; o bloco de gastos fixos é localizado pelo texto "GASTO FIXO" (a coluna muda por mês). Vencido antes de hoje → pago.
 - **PRODUTOS:** grupos de compra detectados por cabeçalho `COMP…`/`PREÇO COMPRA`; VENDA/QUANT|UNID|QUAT/DATA mapeados por texto dentro do grupo; LUCRO/SOBRA recalculados. Produtos repetidos na mesma categoria têm as compras unidas.
 - Sem `--atualizar`, registros já importados não são alterados.
+
+## Usuários e permissões (migrations `20261218000002` e `20261218000004`)
+- `perfis` (1 por usuário de `auth.users`, criado por gatilho): `admin`, `ativo` e `permissoes` (jsonb por aba: `fiado`, `caixa`, `saidas`, `produtos`, `analises`).
+- Níveis: `ver`, `editar` e, só no Caixa, `lancar` (registra um dia novo sem ler nenhum valor e sem alterar dias existentes). Aba ausente = sem acesso. Admin acessa tudo.
+- O banco aplica as regras: políticas RLS por aba com `pode_ver()`, `pode_editar()` e `pode_lancar()` (security definer). Quem vê Análises lê os dados de todas as abas (os gráficos somam tudo).
+- No app: `src/lib/permissoes.ts` (`meuPerfil`, `pode`, `exigirModulo`, `exigirAdmin`). Cada aba tem um `layout.tsx` que barra o acesso ou desativa os formulários (`SomenteLeitura`). As Server Actions pedem `exigirModulo(aba, "editar")`.
+- Criar/remover usuário e redefinir senha: Edge Function `supabase/functions/admin-usuarios` (a `service_role` existe só lá). Ela confere, pelo token de quem chamou, se é admin ativo. Publicar: `npx supabase functions deploy admin-usuarios`.
+
+## Análises
+- Views: `v_analise_mes` (mês a mês), `v_compras_mes_categoria`, `v_compras_produto_mes` (base da análise por produto).
+- Abas: **Geral** (`/analises`), **Por produto** (`/analises/produtos`: filtros por período, categoria, fornecedor e nome; curva ABC; comparação de até 4 produtos) e **Indicadores** (`/analises/indicadores`: ROE, ROIC, ROA, margem, giro, P/L, valuation, payback).
+- Indicadores usam o lucro de 12 meses e o "balanço" informado pela admin (`configuracoes` com chaves `neg_*`). O fiado a receber entra sozinho; o estoque, se não for informado, é estimado pelo cadastro.
+- Lucro = vendas do caixa − (boletos + gastos fixos + saídas da gaveta). Comparações de despesas e lucro só usam meses que já tinham boletos/gastos fixos (a partir de 2026).
+- Valores fora do normal na análise por produto (custo +300%, margem impossível) saem dos gráficos e aparecem em "Conferir cadastro".

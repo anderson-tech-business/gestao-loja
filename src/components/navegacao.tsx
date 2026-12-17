@@ -31,13 +31,15 @@ function Icone({ nome }: { nome: string }) {
   );
 }
 
-export function Navegacao({ variante }: { variante: "topo" | "rodape" }) {
+/** `liberados`: hrefs que o usuário pode ver (o Início sempre aparece). */
+export function Navegacao({ variante, liberados }: { variante: "topo" | "rodape"; liberados: string[] }) {
   const atual = usePathname();
+  const itens = ITENS.filter((i) => i.href === "/" || liberados.includes(i.href));
   const ativo = (href: string) => (href === "/" ? atual === "/" : atual.startsWith(href));
   if (variante === "topo") {
     return (
       <nav aria-label="Principal" className="hidden gap-1 sm:flex">
-        {ITENS.map((i) => (
+        {itens.map((i) => (
           <Link key={i.href} href={i.href} aria-current={ativo(i.href) ? "page" : undefined}
             className={cn("rounded-md px-3 py-2 text-sm font-semibold uppercase tracking-wide",
               ativo(i.href) ? "bg-marca-600 text-white" : "text-stone-300 hover:bg-grafite-700 hover:text-white")}>
@@ -48,8 +50,9 @@ export function Navegacao({ variante }: { variante: "topo" | "rodape" }) {
     );
   }
   return (
-    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-6 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
-      {ITENS.map((i) => (
+    <nav aria-label="Principal" style={{ gridTemplateColumns: `repeat(${itens.length}, minmax(0, 1fr))` }}
+      className="fixed inset-x-0 bottom-0 z-10 grid border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
+      {itens.map((i) => (
         <Link key={i.href} href={i.href} aria-current={ativo(i.href) ? "page" : undefined}
           className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]",
             ativo(i.href) ? "font-semibold text-marca-800" : "text-stone-500")}>

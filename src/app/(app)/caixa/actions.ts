@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { erroBanco, falha, sucesso, validar, zData, zValorOuZero, type Estado } from "@/lib/acao";
-import { exigirUsuario } from "@/lib/supabase/server";
+import { exigirModulo, pode } from "@/lib/permissoes";
 import { dataBR } from "@/lib/formato";
 
 const CAMPOS_CAIXA = ["abertura", "dinheiro", "cartao", "pix", "fiado", "saida", "sistema", "pg_fiado", "sangria"] as const;
@@ -18,9 +18,14 @@ const schema = z.object({
 export async function salvarDia(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(schema, fd);
   if ("erro" in v) return falha(v.erro);
-  const { sb } = await exigirUsuario();
+  const { sb, perfil } = await exigirModulo("caixa", "lancar");
   const { observacao, ...resto } = v.dados;
-  const { error } = await sb.from("caixa_dias").upsert({ ...resto, observacao: observacao || null }, { onConflict: "data" });
+  const linha = { ...resto, observacao: observacao || null };
+  // Quem só lança não lê nem altera dias existentes: grava apenas um dia novo.
+  const { error } = pode(perfil, "caixa", "editar")
+    ? await sb.from("caixa_dias").upsert(linha, { onConflict: "data" })
+    : await sb.from("caixa_dias").insert(linha);
+  if (error?.code === "23505") return falha(`O caixa de ${dataBR(v.dados.data)} já foi lançado. Para corrigir, fale com a administradora.`);
   if (error) return falha(erroBanco(error));
   revalidatePath("/caixa", "layout");
   revalidatePath("/");
@@ -30,7 +35,7 @@ export async function salvarDia(_: Estado, fd: FormData): Promise<Estado> {
 export async function excluirDia(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ data: zData }), fd);
   if ("erro" in v) return falha(v.erro);
-  const { sb } = await exigirUsuario();
+  const { sb } = await exigirModulo("caixa", "editar");
   const { error } = await sb.from("caixa_dias").delete().eq("data", v.dados.data);
   if (error) return falha(erroBanco(error));
   revalidatePath("/caixa", "layout");

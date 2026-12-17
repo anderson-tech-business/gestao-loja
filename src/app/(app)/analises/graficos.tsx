@@ -13,11 +13,19 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 const compacto = (v: number) =>
   Math.abs(v) >= 1000 ? `R$ ${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mil` : `R$ ${v.toFixed(0)}`;
 
-const eixo = { fontSize: 12, fill: "#57534e" };
+export type Formato = "brl" | "pct" | "num";
+const fmtValor = (f: Formato) => (v: number) =>
+  f === "pct" ? `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`
+  : f === "num" ? v.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : brl(v);
+const fmtEixo = (f: Formato) => (v: number) =>
+  f === "pct" ? `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`
+  : f === "num" ? v.toLocaleString("pt-BR", { notation: "compact" }) : compacto(v);
+
+const eixo = { fontSize: 13, fill: "#57534e" };
 const grade = <CartesianGrid stroke="#e7e5e4" vertical={false} />;
-const dica = (
+const dica = (f: Formato = "brl") => (
   <Tooltip
-    formatter={(v) => brl(Number(v))}
+    formatter={(v) => fmtValor(f)(Number(v))}
     cursor={{ fill: "rgba(120,113,108,0.08)", stroke: "#a8a29e" }}
     contentStyle={{ borderRadius: 8, borderColor: "#d6d3d1", fontSize: 13 }}
     labelStyle={{ fontWeight: 600, color: "#1c1917" }}
@@ -25,17 +33,17 @@ const dica = (
 );
 const legenda = <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 13, color: "#44403c" }} />;
 
-export function Barras({ dados, series, empilhado, altura = 320, rotuloX = "rotulo" }:
-  { dados: Linha[]; series: Serie[]; empilhado?: boolean; altura?: number; rotuloX?: string }) {
+export function Barras({ dados, series, empilhado, altura = 400, rotuloX = "rotulo", formato = "brl" }:
+  { dados: Linha[]; series: Serie[]; empilhado?: boolean; altura?: number; rotuloX?: string; formato?: Formato }) {
   return (
     <div style={{ height: altura }} className="w-full">
       <ResponsiveContainer>
         <BarChart data={dados} margin={{ top: 8, right: 8, left: 8, bottom: 0 }} barGap={2} barCategoryGap="20%">
           {grade}
           <XAxis dataKey={rotuloX} tick={eixo} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} />
-          <YAxis tickFormatter={compacto} tick={eixo} tickLine={false} axisLine={false} width={72} />
+          <YAxis tickFormatter={fmtEixo(formato)} tick={eixo} tickLine={false} axisLine={false} width={72} />
           <ReferenceLine y={0} stroke="#78716c" />
-          {dica}
+          {dica(formato)}
           {series.length > 1 && legenda}
           {series.map((s, i) => (
             <Bar isAnimationActive={false} key={s.chave} dataKey={s.chave} name={s.nome} fill={s.cor} stackId={empilhado ? "a" : undefined}
@@ -48,32 +56,33 @@ export function Barras({ dados, series, empilhado, altura = 320, rotuloX = "rotu
   );
 }
 
-export function BarrasHorizontais({ dados, cor = COR.s1, altura }: { dados: { nome: string; valor: number }[]; cor?: string; altura?: number }) {
+export function BarrasHorizontais({ dados, cor = COR.s1, altura, formato = "brl", nomeSerie = "Gasto" }:
+  { dados: { nome: string; valor: number }[]; cor?: string; altura?: number; formato?: Formato; nomeSerie?: string }) {
   return (
-    <div style={{ height: altura ?? Math.max(160, dados.length * 34) }} className="w-full">
+    <div style={{ height: altura ?? Math.max(200, dados.length * 36) }} className="w-full">
       <ResponsiveContainer>
         <BarChart data={dados} layout="vertical" margin={{ top: 0, right: 16, left: 8, bottom: 0 }}>
           <CartesianGrid stroke="#e7e5e4" horizontal={false} />
-          <XAxis type="number" tickFormatter={compacto} tick={eixo} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="nome" tick={eixo} tickLine={false} axisLine={false} width={150} />
-          {dica}
-          <Bar isAnimationActive={false} dataKey="valor" name="Gasto" fill={cor} radius={[0, 4, 4, 0]} maxBarSize={22} />
+          <XAxis type="number" tickFormatter={fmtEixo(formato)} tick={eixo} tickLine={false} axisLine={false} />
+          <YAxis type="category" dataKey="nome" tick={{ ...eixo, fontSize: 12 }} tickLine={false} axisLine={false} width={190} />
+          {dica(formato)}
+          <Bar isAnimationActive={false} dataKey="valor" name={nomeSerie} fill={cor} radius={[0, 4, 4, 0]} maxBarSize={22} />
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-export function Linhas({ dados, series, altura = 320, rotuloX = "rotulo" }:
-  { dados: Linha[]; series: Serie[]; altura?: number; rotuloX?: string }) {
+export function Linhas({ dados, series, altura = 400, rotuloX = "rotulo", formato = "brl" }:
+  { dados: Linha[]; series: Serie[]; altura?: number; rotuloX?: string; formato?: Formato }) {
   return (
     <div style={{ height: altura }} className="w-full">
       <ResponsiveContainer>
         <LineChart data={dados} margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
           {grade}
           <XAxis dataKey={rotuloX} tick={eixo} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} />
-          <YAxis tickFormatter={compacto} tick={eixo} tickLine={false} axisLine={false} width={72} />
-          {dica}
+          <YAxis tickFormatter={fmtEixo(formato)} tick={eixo} tickLine={false} axisLine={false} width={72} />
+          {dica(formato)}
           {series.length > 1 && legenda}
           {series.map((s) => (
             <Line isAnimationActive={false} key={s.chave} dataKey={s.chave} name={s.nome} stroke={s.cor} strokeWidth={2}

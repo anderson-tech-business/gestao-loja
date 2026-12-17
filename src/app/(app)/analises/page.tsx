@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Cartao, Titulo, cn } from "@/components/ui";
-import { variacao, type MesCalculado } from "@/lib/calculos";
-import { analiseMensal, comprasPorCategoria } from "@/lib/consultas";
+import { Cartao, Titulo, cn, inputCls } from "@/components/ui";
+import { mediaPorDiaSemana, variacao, type MesCalculado } from "@/lib/calculos";
+import { analiseMensal, comprasPorCategoria, vendasDiarias } from "@/lib/consultas";
 import { brl, deslocarMes, hojeISO, nomeMes } from "@/lib/formato";
 import { COR } from "./cores";
 import { Barras, BarrasHorizontais, Linhas } from "./graficos";
@@ -37,16 +37,28 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
 
   const todos = await analiseMensal();
   const porMes = new Map(todos.map((m) => [m.mes, m]));
-  const inicio = periodo === "tudo" ? (todos[0]?.mes ?? mesAtual) : deslocarMes(mesAtual, -(Number(periodo) - 1));
-  const meses = todos.filter((m) => m.mes >= inicio && m.mes <= mesAtual);
-  const categorias = await comprasPorCategoria(inicio);
+  // Período: datas escolhidas (de/até) ou um dos atalhos.
+  const mesOk = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}$/.test(v) ? v : null);
+  let inicio = mesOk(sp.de) ?? (periodo === "tudo" ? (todos[0]?.mes ?? mesAtual) : deslocarMes(mesAtual, -(Number(periodo) - 1)));
+  let fim = mesOk(sp.ate) ?? mesAtual;
+  if (inicio > fim) [inicio, fim] = [fim, inicio];
+  const personalizado = Boolean(mesOk(sp.de) || mesOk(sp.ate));
+  const meses = todos.filter((m) => m.mes >= inicio && m.mes <= fim);
+  const [categorias, diarias] = await Promise.all([comprasPorCategoria(inicio), vendasDiarias(inicio, fim)]);
+  const semana = mediaPorDiaSemana(diarias).filter((d) => d.dias > 0);
 
   const rot = (m: MesCalculado) => (m.mes === mesAtual ? `${curto(m.mes)}*` : curto(m.mes));
   const dados = meses.map((m) => ({
     rotulo: rot(m), vendas: m.vendas, despesas: m.despesas, lucro: m.lucro, boletos: m.boletos, fixos: m.fixos,
     saida: m.saida_caixa, compras: m.compras, dinheiro: m.dinheiro, cartao: m.cartao, pix: m.pix,
     fiadoVendido: m.fiado_vendido, fiadoRecebido: m.fiado_recebido,
+    // Relações (fração das vendas do mês)
+    margem: m.margem, ticketDia: m.ticketDia,
+    pctBoletos: m.vendas ? m.boletos / m.vendas : null, pctFixos: m.vendas ? m.fixos / m.vendas : null,
+    pctCompras: m.vendas ? m.compras / m.vendas : null, pctFiado: m.vendas ? m.fiado_vendido / m.vendas : null,
+    pctCartao: m.vendas ? m.cartao / m.vendas : null, pctPix: m.vendas ? m.pix / m.vendas : null, pctDinheiro: m.vendas ? m.dinheiro / m.vendas : null,
   }));
+  const lucroAcumulado = meses.map((m, i) => ({ rotulo: rot(m), acumulado: meses.slice(0, i + 1).reduce((t, x) => t + x.lucro, 0) }));
 
   // Vendas: cada mês do período contra o mesmo mês do ano anterior.
   const anoContraAno = meses.map((m) => ({
@@ -56,6 +68,9 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
   const ult = porMes.get(fechado);
   const ant = porMes.get(deslocarMes(fechado, -1));
   const anoPassado = porMes.get(deslocarMes(fechado, -12));
+  // Despesas, lucro e margem só se comparam com meses que já tinham boletos/gastos fixos lançados.
+  const temDespesas = (m?: MesCalculado) => (m && m.boletos + m.fixos > 0 ? m : undefined);
+  const SO_COM_DESPESAS = new Set(["despesas", "lucro", "margem", "boletos", "fixos"]);
 
   // Acumulado do ano (jan até o último mês fechado) contra o mesmo período do ano passado.
   const anoCorr = fechado.slice(0, 4);
@@ -73,25 +88,30 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
       <nav aria-label="Período" className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold uppercase tracking-wide text-stone-500">Período:</span>
         {(Object.keys(PERIODOS) as Periodo[]).map((p) => (
-          <Link key={p} href={`/analises?periodo=${p}`} aria-current={p === periodo ? "page" : undefined}
+          <Link key={p} href={`/analises?periodo=${p}`} aria-current={p === periodo && !personalizado ? "page" : undefined}
             className={cn("inline-flex min-h-10 items-center rounded-md border px-4 text-sm font-semibold",
-              p === periodo ? "border-grafite-900 bg-grafite-900 text-white" : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50")}>
+              p === periodo && !personalizado ? "border-grafite-900 bg-grafite-900 text-white" : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50")}>
             {PERIODOS[p]}
           </Link>
         ))}
+        <form method="get" className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1 text-sm">de <input type="month" name="de" defaultValue={inicio} className={cn(inputCls, "w-40")} /></label>
+          <label className="flex items-center gap-1 text-sm">até <input type="month" name="ate" defaultValue={fim} className={cn(inputCls, "w-40")} /></label>
+          <button className={cn("min-h-10 rounded-md px-4 text-sm font-semibold", personalizado ? "bg-grafite-900 text-white" : "bg-marca-700 text-white hover:bg-marca-800")}>Aplicar</button>
+        </form>
         <span className="text-xs text-stone-500">* {nomeMes(mesAtual)} ainda em andamento</span>
       </nav>
 
       {/* Mês fechado em destaque, com comparações */}
       <section aria-label={`Resultado de ${nomeMes(fechado)}`} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Destaque rotulo={`Receita · ${nomeMes(fechado)}`} valor={ult?.vendas} anterior={ant?.vendas} anoPassado={anoPassado?.vendas} melhorSobe />
-        <Destaque rotulo={`Despesas · ${nomeMes(fechado)}`} valor={ult?.despesas} anterior={ant?.despesas} anoPassado={anoPassado?.despesas} melhorSobe={false} />
-        <Destaque rotulo={`Lucro · ${nomeMes(fechado)}`} valor={ult?.lucro} anterior={ant?.lucro} anoPassado={anoPassado?.lucro} melhorSobe />
+        <Destaque rotulo={`Despesas · ${nomeMes(fechado)}`} valor={ult?.despesas} anterior={temDespesas(ant)?.despesas} anoPassado={temDespesas(anoPassado)?.despesas} melhorSobe={false} />
+        <Destaque rotulo={`Lucro · ${nomeMes(fechado)}`} valor={ult?.lucro} anterior={temDespesas(ant)?.lucro} anoPassado={temDespesas(anoPassado)?.lucro} melhorSobe />
         <Destaque rotulo={`Acumulado ${anoCorr} · vendas`} valor={acAtual.vendas} anoPassado={acAnterior.vendas || undefined} melhorSobe
           nota={`jan a ${ABREV[Number(fechado.slice(5)) - 1]}; lucro ${brl(acAtual.lucro)}`} />
       </section>
 
-      <div className="grid gap-4 lg:gap-6 xl:grid-cols-2">
+      <div className="grid gap-4 lg:gap-6 2xl:grid-cols-2">
         <Cartao titulo="Receita × despesas por mês">
           <Barras dados={dados} series={[
             { chave: "vendas", nome: "Receita", cor: COR.s1 },
@@ -139,6 +159,43 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
         </Cartao>
       </div>
 
+      <h2 className="mt-2 text-xl font-bold uppercase tracking-wide text-stone-800">Relações: quanto cada coisa pesa nas vendas</h2>
+      <div className="grid gap-4 lg:gap-6 2xl:grid-cols-2">
+        <Cartao titulo="Margem de lucro por mês">
+          <Linhas formato="pct" dados={dados} series={[{ chave: "margem", nome: "Margem (lucro ÷ vendas)", cor: COR.s3 }]} />
+        </Cartao>
+        <Cartao titulo="Quanto das vendas vai para cada gasto">
+          <Linhas formato="pct" dados={dados} series={[
+            { chave: "pctBoletos", nome: "Boletos ÷ vendas", cor: COR.s1 },
+            { chave: "pctFixos", nome: "Gastos fixos ÷ vendas", cor: COR.s2 },
+            { chave: "pctCompras", nome: "Compras de mercadoria ÷ vendas", cor: COR.s3 },
+          ]} />
+          <p className="mt-2 text-xs text-stone-500">Se uma linha sobe e as vendas não acompanham, aquele gasto está pesando mais.</p>
+        </Cartao>
+        <Cartao titulo="Média de vendas por dia da semana">
+          <Barras formato="brl" rotuloX="nome" dados={semana.map((d) => ({ nome: d.nome, media: d.media }))}
+            series={[{ chave: "media", nome: "Média por dia", cor: COR.s1 }]} />
+          <p className="mt-2 text-xs text-stone-500">Com base em {diarias.length} dias de caixa lançados no período. Ajuda a decidir horário, equipe e promoções.</p>
+        </Cartao>
+        <Cartao titulo="Média de vendas por dia trabalhado">
+          <Linhas dados={dados} series={[{ chave: "ticketDia", nome: "Vendas ÷ dias com caixa", cor: COR.s1 }]} />
+        </Cartao>
+        <Cartao titulo="Participação de cada forma de pagamento">
+          <Linhas formato="pct" dados={dados} series={[
+            { chave: "pctDinheiro", nome: "Dinheiro", cor: COR.s1 },
+            { chave: "pctCartao", nome: "Cartão", cor: COR.s2 },
+            { chave: "pctPix", nome: "Pix", cor: COR.s3 },
+          ]} />
+        </Cartao>
+        <Cartao titulo="Fiado: parte das vendas feita a prazo">
+          <Linhas formato="pct" dados={dados} series={[{ chave: "pctFiado", nome: "Fiado vendido ÷ vendas", cor: COR.s2 }]} />
+        </Cartao>
+        <Cartao titulo="Lucro acumulado no período" className="2xl:col-span-2">
+          <Linhas dados={lucroAcumulado} series={[{ chave: "acumulado", nome: "Lucro acumulado", cor: COR.s3 }]} />
+          <p className="mt-2 text-xs text-stone-500">Subindo = a loja está juntando dinheiro; descendo = os gastos estão maiores que as vendas.</p>
+        </Cartao>
+      </div>
+
       <Cartao titulo={`O que melhorou e o que piorou · ${nomeMes(fechado)}`}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
@@ -156,8 +213,8 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
                   <tr key={ind.chave}>
                     <td className="py-2.5 font-medium">{ind.nome}</td>
                     <td className="n font-semibold">{fmt(v(ult))}</td>
-                    <td className="n"><Mudanca atual={v(ult)} base={v(ant)} melhorSobe={ind.melhorSobe} pontos={ind.formato === "pct"} /></td>
-                    <td className="n"><Mudanca atual={v(ult)} base={v(anoPassado)} melhorSobe={ind.melhorSobe} pontos={ind.formato === "pct"} /></td>
+                    <td className="n"><Mudanca atual={v(ult)} base={v(SO_COM_DESPESAS.has(ind.chave) ? temDespesas(ant) : ant)} melhorSobe={ind.melhorSobe} pontos={ind.formato === "pct"} /></td>
+                    <td className="n"><Mudanca atual={v(ult)} base={v(SO_COM_DESPESAS.has(ind.chave) ? temDespesas(anoPassado) : anoPassado)} melhorSobe={ind.melhorSobe} pontos={ind.formato === "pct"} /></td>
                   </tr>
                 );
               })}

@@ -35,3 +35,7 @@ Node 23.6.0 · npm (o pnpm não está instalado) · Python 3.13 · Docker 29.7.2
 ## CI/CD
 - `.github/workflows/ci.yml`: lint, typecheck, testes e build em todo push/PR.
 - Migrations: na `main`, roda `supabase db push` se existirem os secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` e `SUPABASE_PROJECT_REF` no GitHub. Sem eles, o passo é pulado com aviso.
+
+## Edge Function de usuários
+- Código em `supabase/functions/admin-usuarios`. Local: `npx supabase functions serve`. Produção: `npx supabase functions deploy admin-usuarios` (usa o login da CLI; a `service_role` é injetada pelo Supabase, nunca vai para a Vercel).
+- Usuário local "só lançar" para testes: `TESTE_CAIXA_EMAIL`/`TESTE_CAIXA_SENHA` no `.env.local`.

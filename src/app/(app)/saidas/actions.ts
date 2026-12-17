@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { erroBanco, falha, sucesso, validar, zData, zId, zTexto, zValor, type Estado } from "@/lib/acao";
-import { exigirUsuario } from "@/lib/supabase/server";
+import { exigirModulo } from "@/lib/permissoes";
 import { brl, hojeISO, limitesMes, plural } from "@/lib/formato";
 
 const atualizar = () => { revalidatePath("/saidas", "layout"); revalidatePath("/", "layout"); };
@@ -19,7 +19,7 @@ const schemaBoleto = z.object({
 export async function salvarBoleto(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(schemaBoleto, fd);
   if ("erro" in v) return falha(v.erro);
-  const { sb } = await exigirUsuario();
+  const { sb } = await exigirModulo("saidas", "editar");
   const pago = v.dados.pago === "on";
   // Na edição, um boleto que já estava pago mantém a data real do pagamento.
   let pagoEm: string | null = pago ? hojeISO() : null;
@@ -39,7 +39,7 @@ export async function salvarBoleto(_: Estado, fd: FormData): Promise<Estado> {
 export async function alternarPagoBoleto(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ id: zId, pago: z.enum(["0", "1"]) }), fd);
   if ("erro" in v) return falha(v.erro);
-  const { sb } = await exigirUsuario();
+  const { sb } = await exigirModulo("saidas", "editar");
   const pago = v.dados.pago === "1";
   const { error } = await sb.from("boletos").update({ pago, pago_em: pago ? hojeISO() : null }).eq("id", v.dados.id);
   if (error) return falha(erroBanco(error));
@@ -50,7 +50,7 @@ export async function alternarPagoBoleto(_: Estado, fd: FormData): Promise<Estad
 export async function excluirBoleto(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ id: zId }), fd);
   if ("erro" in v) return falha(v.erro);
-  const { sb } = await exigirUsuario();
+  const { sb } = await exigirModulo("saidas", "editar");
   const { error } = await sb.from("boletos").delete().eq("id", v.dados.id);
   if (error) return falha(erroBanco(error));
   atualizar();
@@ -69,7 +69,7 @@ const schemaFixo = z.object({
 export async function salvarGastoFixo(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(schemaFixo, fd);
   if ("erro" in v) return falha(v.erro);
-  const { sb } = await exigirUsuario();
+  const { sb } = await exigirModulo("saidas", "editar");
   const linha = { descricao: v.dados.descricao, valor: v.dados.valor, dia_vencimento: v.dados.dia_vencimento, ativo: v.dados.id ? v.dados.ativo === "on" : true };
   const { error } = v.dados.id
     ? await sb.from("gastos_fixos").update(linha).eq("id", v.dados.id)
@@ -83,7 +83,7 @@ export async function salvarGastoFixo(_: Estado, fd: FormData): Promise<Estado> 
 export async function gerarFixosMes(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/) }), fd);
   if ("erro" in v) return falha(v.erro);
-  const { sb } = await exigirUsuario();
+  const { sb } = await exigirModulo("saidas", "editar");
   const { data: fixos, error } = await sb.from("gastos_fixos").select("id, valor, dia_vencimento").eq("ativo", true);
   if (error) return falha(erroBanco(error));
   const { fim } = limitesMes(v.dados.mes);
@@ -104,7 +104,7 @@ export async function gerarFixosMes(_: Estado, fd: FormData): Promise<Estado> {
 export async function salvarFixoMes(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ id: zId, valor: zValor(), pago: z.enum(["0", "1"]).optional() }), fd);
   if ("erro" in v) return falha(v.erro);
-  const { sb } = await exigirUsuario();
+  const { sb } = await exigirModulo("saidas", "editar");
   const mudar: { valor: number; pago?: boolean } = { valor: v.dados.valor };
   if (v.dados.pago) mudar.pago = v.dados.pago === "1";
   const { error } = await sb.from("gastos_fixos_mes").update(mudar).eq("id", v.dados.id);

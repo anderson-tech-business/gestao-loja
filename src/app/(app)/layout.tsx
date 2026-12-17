@@ -1,11 +1,27 @@
 import Link from "next/link";
 import { Navegacao } from "@/components/navegacao";
 import { boletosUrgentes } from "@/lib/consultas";
+import { MODULOS, meuPerfil, pode } from "@/lib/permissoes";
 import { brl, plural } from "@/lib/formato";
 import { sair } from "../login/actions";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { vencidos, hoje, amanha } = await boletosUrgentes();
+  const perfil = await meuPerfil();
+  if (!perfil.ativo) {
+    return (
+      <main className="grid min-h-dvh place-items-center p-6 text-center">
+        <div className="max-w-sm">
+          <h1 className="text-2xl font-bold uppercase">Acesso desativado</h1>
+          <p className="mt-2 text-stone-600">Seu usuário está desativado. Fale com a administradora da loja.</p>
+          <form action={sair} className="mt-4"><button className="min-h-11 rounded-md bg-grafite-900 px-4 text-white">Sair</button></form>
+        </div>
+      </main>
+    );
+  }
+  const liberados = MODULOS.filter((m) => pode(perfil, m.chave) || (m.chave === "caixa" && pode(perfil, "caixa", "lancar"))).map((m) => `/${m.chave}`);
+  const verSaidas = pode(perfil, "saidas");
+  const { vencidos, hoje, amanha } = verSaidas ? await boletosUrgentes()
+    : { vencidos: { lista: [], total: 0 }, hoje: { lista: [], total: 0 }, amanha: { lista: [], total: 0 } };
   const partes = [
     vencidos.lista.length && `${plural(vencidos.lista.length, "boleto vencido", "boletos vencidos")} (${brl(vencidos.total)})`,
     hoje.lista.length && `${plural(hoje.lista.length, "vence", "vencem")} hoje (${brl(hoje.total)})`,
@@ -23,10 +39,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </svg>
             <span className="titulo-display text-xl font-bold uppercase tracking-wide">Gestão da Loja</span>
           </Link>
-          <Navegacao variante="topo" />
+          <Navegacao variante="topo" liberados={liberados} />
+          <div className="-mr-2 flex items-center">
+          <Link href="/perfil" className="flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm text-stone-300 hover:bg-grafite-700 hover:text-white">
+            <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8}><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+            <span className="max-w-32 truncate">{perfil.nome?.split(" ")[0] || "Perfil"}</span>
+          </Link>
           <form action={sair}>
-            <button className="-mr-2 min-h-11 rounded-md px-3 text-sm text-stone-300 hover:bg-grafite-700 hover:text-white">Sair</button>
+            <button className="min-h-11 rounded-md px-3 text-sm text-stone-300 hover:bg-grafite-700 hover:text-white">Sair</button>
           </form>
+          </div>
         </div>
         {partes.length > 0 && (
           <Link href="/saidas" className={urgente
@@ -38,7 +60,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="faixa-obra" aria-hidden />
       </header>
       <main className="grid min-w-0 gap-4 p-4 lg:gap-6 lg:px-8 lg:py-6 [&>*]:min-w-0">{children}</main>
-      <Navegacao variante="rodape" />
+      <Navegacao variante="rodape" liberados={liberados} />
     </div>
   );
 }
