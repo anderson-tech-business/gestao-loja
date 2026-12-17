@@ -136,7 +136,7 @@ export default async function AnaliseProdutos({ searchParams }: PageProps<"/anal
 
       <div className="grid gap-4 lg:gap-6 2xl:grid-cols-2">
         <Cartao titulo="Onde vai o dinheiro das compras (top 15)">
-          {porGasto.length ? <BarrasHorizontais dados={porGasto.slice(0, 15).map((p) => ({ nome: p.nome, valor: p.gasto }))} /> : <p className="text-sm text-stone-500">Nenhuma compra com esses filtros.</p>}
+          {porGasto.length ? <BarrasHorizontais dados={porGasto.slice(0, 15).map((p) => ({ nome: p.nome, valor: p.gasto }))} /> : <p className="text-sm text-stone-600">Nenhuma compra com esses filtros.</p>}
         </Cartao>
         <Cartao titulo={categoria ? `Gasto por mês · produtos de ${categoria}` : "Gasto por mês · categorias"}>
           <Barras empilhado dados={empilhado} series={[
@@ -148,21 +148,21 @@ export default async function AnaliseProdutos({ searchParams }: PageProps<"/anal
           {(() => {
             const alta = produtos.filter((p) => p.aumentoCusto !== null && !suspeito(p)).sort((a, b) => (b.aumentoCusto ?? 0) - (a.aumentoCusto ?? 0)).slice(0, 12);
             return alta.length ? <BarrasHorizontais formato="pct" nomeSerie="Aumento do custo" cor={COR.s2} dados={alta.map((p) => ({ nome: p.nome, valor: p.aumentoCusto ?? 0 }))} />
-              : <p className="text-sm text-stone-500">Precisa de produtos comprados em mais de um mês do período.</p>;
+              : <p className="text-sm text-stone-600">Precisa de produtos comprados em mais de um mês do período.</p>;
           })()}
         </Cartao>
         <Cartao titulo="Menor margem bruta (revise o preço de venda)">
           {(() => {
             const baixa = produtos.filter((p) => p.margemBruta !== null && !suspeito(p)).sort((a, b) => (a.margemBruta ?? 0) - (b.margemBruta ?? 0)).slice(0, 12);
             return baixa.length ? <BarrasHorizontais formato="pct" nomeSerie="Margem bruta" cor={COR.s3} dados={baixa.map((p) => ({ nome: p.nome, valor: p.margemBruta ?? 0 }))} />
-              : <p className="text-sm text-stone-500">Sem dados de margem.</p>;
+              : <p className="text-sm text-stone-600">Sem dados de margem.</p>;
           })()}
         </Cartao>
         <Cartao titulo={`Comparar custo por mês: ${comparados.map((p) => p.nome).join(" × ") || "—"}`} className="2xl:col-span-2">
           {comparados.length ? (
             <Linhas altura={420} dados={serieCusto} series={comparados.map((p, i) => ({ chave: `p${i}`, nome: p.nome, cor: CORES_COMPARA[i] }))} />
-          ) : <p className="text-sm text-stone-500">Sem produtos para comparar.</p>}
-          <p className="mt-2 text-xs text-stone-500">Marque até 4 produtos na tabela abaixo e clique em “Comparar selecionados”. Sem seleção, mostra os 3 de maior gasto.</p>
+          ) : <p className="text-sm text-stone-600">Sem produtos para comparar.</p>}
+          <p className="mt-2 text-xs text-stone-600">Marque até 4 produtos na tabela abaixo e clique em “Comparar selecionados”. Sem seleção, mostra os 3 de maior gasto.</p>
         </Cartao>
         {suspeitos.length > 0 && (
           <Cartao titulo={`Conferir cadastro · ${suspeitos.length} produtos com valores fora do normal`}>
@@ -189,7 +189,7 @@ export default async function AnaliseProdutos({ searchParams }: PageProps<"/anal
           {Object.entries({ de, ate, ordem, mostrar: String(limite), categoria, fornecedor, q: busca }).filter(([, v]) => v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
+              <thead className="text-left text-xs uppercase tracking-wide text-stone-600">
                 <tr>
                   <th className="w-10 py-2"><span className="sr-only">Comparar</span></th><th>Produto</th><th>Categoria</th>
                   <th className="n">Gasto</th><th className="n">% do total</th><th className="n">Qtd.</th><th className="n">Compras</th>
@@ -218,7 +218,7 @@ export default async function AnaliseProdutos({ searchParams }: PageProps<"/anal
           </div>
           <button className="mt-3 min-h-11 rounded-md bg-grafite-900 px-4 text-sm font-semibold text-white">Comparar selecionados (até 4)</button>
         </form>
-        <p className="mt-2 text-xs text-stone-500">Período: {nomeMes(de)} a {nomeMes(ate)}. Custo do mês = média dos preços de compra daquele mês.</p>
+        <p className="mt-2 text-xs text-stone-600">Período: {nomeMes(de)} a {nomeMes(ate)}. Custo do mês = média dos preços de compra daquele mês.</p>
       </Cartao>
     </>
   );

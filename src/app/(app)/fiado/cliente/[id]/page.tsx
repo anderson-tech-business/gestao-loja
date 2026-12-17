@@ -42,7 +42,7 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
       <Cartao titulo="Por mês">
         {(meses ?? []).length === 0 ? <Vazio>Sem lançamentos.</Vazio> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-stone-500">
+            <thead className="text-left text-xs text-stone-600">
               <tr><th className="py-2">Mês</th><th className="n">Fiado</th><th className="n hidden sm:table-cell">Pago</th><th className="n">Devendo</th><th /></tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
@@ -50,7 +50,7 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
                 <tr key={m.mes_referencia}>
                   <td className="py-2">{nomeMes(m.mes_referencia)}</td>
                   <td className="n">{brl(m.total_fiado)}</td>
-                  <td className="n hidden text-stone-500 sm:table-cell">{brl(m.total_pago)}</td>
+                  <td className="n hidden text-stone-600 sm:table-cell">{brl(m.total_pago)}</td>
                   <td className={`n font-medium ${Number(m.saldo) > 0 ? corReceber : "text-emerald-700"}`}>{brl(m.saldo)}</td>
                   <td className="pl-2 text-right">
                     {Number(m.saldo) > 0 && (
@@ -74,7 +74,7 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
               <li key={f.id} className="py-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span>{dataBR(f.data)} · <span className="font-medium tabular-nums">{brl(f.valor)}</span>
-                    {f.produtos && <span className="text-stone-500"> · {f.produtos}</span>}</span>
+                    {f.produtos && <span className="text-stone-600"> · {f.produtos}</span>}</span>
                   <BotaoAcao acao={excluirFiado} campos={{ id: f.id }} variante="perigo" confirmar="Excluir este lançamento?">Excluir</BotaoAcao>
                 </div>
                 <details className="mt-1 text-sm">
@@ -93,7 +93,7 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
             {(pagamentos ?? []).map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>{dataBR(p.data)} · <span className="font-medium text-emerald-700">{brl(p.valor)}</span>
-                  <span className="text-stone-500"> · ref. <span>{nomeMes(p.mes_referencia)}</span>{p.observacao ? ` · ${p.observacao}` : ""}</span></span>
+                  <span className="text-stone-600"> · ref. <span>{nomeMes(p.mes_referencia)}</span>{p.observacao ? ` · ${p.observacao}` : ""}</span></span>
                 <BotaoAcao acao={excluirPagamento} campos={{ id: p.id }} variante="perigo" confirmar="Excluir este pagamento?">Excluir</BotaoAcao>
               </li>
             ))}

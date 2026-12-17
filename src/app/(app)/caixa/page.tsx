@@ -31,7 +31,7 @@ export default async function CaixaPage({ searchParams }: PageProps<"/caixa">) {
         {r.linhas.length === 0 ? <Vazio>Nenhum dia lançado neste mês.</Vazio> : (
           <div className="-mx-4 overflow-x-auto px-4">
             <table className="w-full min-w-[720px] text-sm">
-              <thead className="text-left text-xs text-stone-500">
+              <thead className="text-left text-xs text-stone-600">
                 <tr>
                   <th className="py-2">Dia</th><th className="n">Dinheiro</th><th className="n">Cartão</th><th className="n">Pix</th>
                   <th className="n">Total dia</th><th className="n">Pg. fiado</th><th className="n">Saída</th><th className="n">Sangria</th>
@@ -45,7 +45,7 @@ export default async function CaixaPage({ searchParams }: PageProps<"/caixa">) {
                     <td className="n">{num(d.dinheiro)}</td><td className="n">{num(d.cartao)}</td><td className="n">{num(d.pix)}</td>
                     <td className="n font-medium">{num(d.totalDia)}</td><td className="n">{num(d.pg_fiado)}</td>
                     <td className="n text-red-700">{num(d.saida)}</td><td className="n">{num(d.sangria)}</td>
-                    <td className={`n ${Math.abs(d.conferencia) > 5 ? "text-amber-700" : "text-stone-500"}`}>{num(d.conferencia)}</td>
+                    <td className={`n ${Math.abs(d.conferencia) > 5 ? "text-amber-700" : "text-stone-600"}`}>{num(d.conferencia)}</td>
                     <td className="n font-medium">{num(d.acumulado)}</td>
                   </tr>
                 ))}
@@ -53,7 +53,7 @@ export default async function CaixaPage({ searchParams }: PageProps<"/caixa">) {
             </table>
           </div>
         )}
-        <p className="mt-3 text-xs text-stone-500">Total do dia = dinheiro + cartão + pix · Entrada = total do dia + fiado recebido · Conferência = total do dia − sistema.</p>
+        <p className="mt-3 text-xs text-stone-600">Total do dia = dinheiro + cartão + pix · Entrada = total do dia + fiado recebido · Conferência = total do dia − sistema.</p>
       </Cartao>
     </>
   );

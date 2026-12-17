@@ -36,7 +36,7 @@ export async function GastosFixos({ mes }: { mes: string }) {
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span>
                     <span className="font-medium">{f.gastos_fixos?.descricao}</span>
-                    <span className="text-xs text-stone-500"> · vence {dataBR(f.vencimento)}{f.pago && <span className="text-emerald-700"> · pago</span>}</span>
+                    <span className="text-xs text-stone-600"> · vence {dataBR(f.vencimento)}{f.pago && <span className="text-emerald-700"> · pago</span>}</span>
                   </span>
                   <span className="flex items-center gap-2">
                     <details className="relative">
@@ -62,7 +62,7 @@ export async function GastosFixos({ mes }: { mes: string }) {
               <li key={c.id} className={`py-2 ${c.ativo ? "" : "opacity-60"}`}>
                 <details>
                   <summary className="flex cursor-pointer justify-between">
-                    <span>{c.descricao} <span className="text-xs text-stone-500">· dia {c.dia_vencimento}{!c.ativo && " · inativo"}</span></span>
+                    <span>{c.descricao} <span className="text-xs text-stone-600">· dia {c.dia_vencimento}{!c.ativo && " · inativo"}</span></span>
                     <span className="tabular-nums">{brl(c.valor)}</span>
                   </summary>
                   <div className="mt-2"><FormGastoFixo fixo={c} /></div>

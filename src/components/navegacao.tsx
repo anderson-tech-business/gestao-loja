@@ -54,8 +54,8 @@ export function Navegacao({ variante, liberados }: { variante: "topo" | "rodape"
       className="fixed inset-x-0 bottom-0 z-10 grid border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
       {itens.map((i) => (
         <Link key={i.href} href={i.href} aria-current={ativo(i.href) ? "page" : undefined}
-          className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]",
-            ativo(i.href) ? "font-semibold text-marca-800" : "text-stone-500")}>
+          className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 text-[13px] leading-tight",
+            ativo(i.href) ? "font-semibold text-marca-800" : "text-stone-600")}>
           <Icone nome={i.icone} />
           {i.rotulo}
         </Link>

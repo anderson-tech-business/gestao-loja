@@ -97,7 +97,7 @@ export default async function IndicadoresPage() {
           const delta = c.agora != null && c.antes != null ? c.agora - c.antes : null;
           return (
             <div key={c.nome} className="rounded-lg border border-stone-200 border-t-4 border-t-grafite-800 bg-white p-4 shadow-sm lg:p-5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{c.nome}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-stone-600">{c.nome}</p>
               <p className="mt-1 font-display text-4xl font-bold tabular-nums">{c.valor}</p>
               {c.bom && c.agora != null && (
                 <p className={cn("mt-1 text-sm font-semibold", c.bom(c.agora) ? "text-green-700" : "text-amber-800")}>
@@ -109,7 +109,7 @@ export default async function IndicadoresPage() {
                   {delta > 0 ? "▲" : "▼"} {c.nome.startsWith("Giro") ? `${dec(Math.abs(delta))}×` : `${dec(Math.abs(delta) * 100)} p.p.`} vs. 12 meses anteriores ({delta > 0 ? "melhorou" : "piorou"})
                 </p>
               )}
-              <p className="mt-2 text-xs text-stone-500">{c.explica}</p>
+              <p className="mt-2 text-xs text-stone-600">{c.explica}</p>
             </div>
           );
         })}
@@ -121,11 +121,11 @@ export default async function IndicadoresPage() {
             { chave: "receita12", nome: "Vendas em 12 meses", cor: COR.s1 },
             { chave: "lucro12", nome: "Lucro em 12 meses", cor: COR.s3 },
           ]} />
-          <p className="mt-2 text-xs text-stone-500">Cada ponto soma os 12 meses anteriores: tira o efeito de meses fortes ou fracos e mostra a tendência real.</p>
+          <p className="mt-2 text-xs text-stone-600">Cada ponto soma os 12 meses anteriores: tira o efeito de meses fortes ou fracos e mostra a tendência real.</p>
         </Cartao>
         <Cartao titulo="Margem líquida de cada mês">
           <Linhas formato="pct" dados={evolucao} series={[{ chave: "margem", nome: "Margem líquida", cor: COR.s2 }]} />
-          <p className="mt-2 text-xs text-stone-500">Lucro do mês ÷ vendas do mês. Abaixo de zero = mês no prejuízo.</p>
+          <p className="mt-2 text-xs text-stone-600">Lucro do mês ÷ vendas do mês. Abaixo de zero = mês no prejuízo.</p>
         </Cartao>
       </div>
 
@@ -141,7 +141,7 @@ export default async function IndicadoresPage() {
                 {CHAVES_PARAMETROS.map((c) => (
                   <Campo key={c} rotulo={ROTULOS[c].rotulo}>
                     <input name={c} inputMode="decimal" defaultValue={salvo[c] ? num(salvo[c]!) : c === "multiploLucro" ? "3" : ""} className={inputCls} />
-                    <span className="mt-1 block text-xs text-stone-500">{ROTULOS[c].ajuda}</span>
+                    <span className="mt-1 block text-xs text-stone-600">{ROTULOS[c].ajuda}</span>
                   </Campo>
                 ))}
               </div>
@@ -149,7 +149,7 @@ export default async function IndicadoresPage() {
             </Formulario>
           </Abrir>
         ) : null}
-        <p className="mt-3 text-xs text-stone-500">
+        <p className="mt-3 text-xs text-stone-600">
           Lucro = vendas do caixa − (boletos + gastos fixos + saídas da gaveta). Boletos e gastos fixos só existem a partir de janeiro de 2026;
           meses anteriores aparecem com lucro maior do que o real. Os indicadores são estimativas para comparar a loja com ela mesma ao longo do tempo.
         </p>
@@ -161,14 +161,14 @@ export default async function IndicadoresPage() {
 function Base({ rotulo, valor, nota, comparar }: { rotulo: string; valor: string; nota?: string; comparar?: number | null }) {
   return (
     <div className="rounded-lg border border-stone-200 border-t-4 border-t-marca-600 bg-white p-4 shadow-sm lg:p-5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{rotulo}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-stone-600">{rotulo}</p>
       <p className="mt-1 font-display text-3xl font-bold tabular-nums lg:text-4xl">{valor}</p>
       {comparar != null && (
         <p className={cn("text-sm font-semibold", comparar >= 0 ? "text-green-700" : "text-red-700")}>
           {comparar >= 0 ? "▲ +" : "▼ "}{pct(comparar)} vs. 12 meses anteriores
         </p>
       )}
-      {nota && <p className="mt-1 text-xs text-stone-500">{nota}</p>}
+      {nota && <p className="mt-1 text-xs text-stone-600">{nota}</p>}
     </div>
   );
 }

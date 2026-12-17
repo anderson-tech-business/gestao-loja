@@ -24,10 +24,10 @@ export function Kpi({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: Re
   return (
     <div className={cn("rounded-xl border bg-white p-3",
       tom === "alerta" ? "border-amber-300 bg-amber-50" : "border-stone-200")}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{rotulo}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-stone-600">{rotulo}</p>
       <p className={cn("mt-1 text-xl font-semibold tabular-nums lg:text-2xl",
         tom === "pos" && "text-emerald-700", tom === "neg" && "text-red-700", tom === "receber" && "text-amber-800")}>{valor}</p>
-      {detalhe && <p className="mt-0.5 text-xs text-stone-500">{detalhe}</p>}
+      {detalhe && <p className="mt-0.5 text-xs text-stone-600">{detalhe}</p>}
     </div>
   );
 }
@@ -76,7 +76,7 @@ export function Campo({ rotulo, children, className }: { rotulo: string; childre
 export const inputCls = "min-h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-base sm:text-sm focus:border-marca-600 focus:outline-none focus:ring-2 focus:ring-marca-600/25";
 
 export function Vazio({ children }: { children: ReactNode }) {
-  return <p className="py-6 text-center text-sm text-stone-500">{children}</p>;
+  return <p className="py-6 text-center text-sm text-stone-600">{children}</p>;
 }
 
 export function LinkBotao({ href, children, variante = "primario" }: { href: string; children: ReactNode; variante?: "primario" | "secundario" }) {

@@ -46,7 +46,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
 
   return (
     <>
-      <Titulo acao={<Link href={`/produtos?cat=${produto.categoria_id}`} className="text-sm text-stone-500">‹ {categoria}</Link>}>{produto.nome}</Titulo>
+      <Titulo acao={<Link href={`/produtos?cat=${produto.categoria_id}`} className="text-sm text-stone-600">‹ {categoria}</Link>}>{produto.nome}</Titulo>
       {ultima ? (
         <Kpis>
           <Kpi rotulo="Última compra / venda" valor={`${num(ultima.preco_compra)} / ${num(ultima.preco_venda)}`} detalhe={`${dataBR(ultima.data)} · ${dec(ultima.quantidade)} un.`} />
@@ -61,24 +61,24 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
       <div className="grid gap-4 lg:grid-cols-3">
         <Cartao titulo="Cadastro">
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-            <dt className="text-stone-500">Código</dt><dd>{produto.codigo ?? "—"}</dd>
-            <dt className="text-stone-500">Unidade</dt><dd>{produto.unidade}</dd>
-            <dt className="text-stone-500">Fornecedor</dt><dd>{produto.fornecedor ?? "—"}</dd>
-            <dt className="text-stone-500">Estoque</dt>
+            <dt className="text-stone-600">Código</dt><dd>{produto.codigo ?? "—"}</dd>
+            <dt className="text-stone-600">Unidade</dt><dd>{produto.unidade}</dd>
+            <dt className="text-stone-600">Fornecedor</dt><dd>{produto.fornecedor ?? "—"}</dd>
+            <dt className="text-stone-600">Estoque</dt>
             <dd className={estoqueBaixo ? "font-semibold text-red-700" : ""}>
               {produto.estoque_atual != null ? `${dec(Number(produto.estoque_atual))} ${produto.unidade}` : "—"}
-              {produto.estoque_minimo != null && <span className="text-stone-500"> (mín. {dec(Number(produto.estoque_minimo))})</span>}
+              {produto.estoque_minimo != null && <span className="text-stone-600"> (mín. {dec(Number(produto.estoque_minimo))})</span>}
               {estoqueBaixo && " ⚠ repor"}
             </dd>
-            <dt className="text-stone-500">Situação</dt><dd>{produto.ativo ? "Ativo" : "Inativo"}</dd>
+            <dt className="text-stone-600">Situação</dt><dd>{produto.ativo ? "Ativo" : "Inativo"}</dd>
           </dl>
           {produto.observacao && <p className="mt-2 text-sm text-stone-600">{produto.observacao}</p>}
         </Cartao>
         <Cartao titulo="Comparado à categoria">
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-            <dt className="text-stone-500">Margem do produto</dt><dd className="font-semibold">{margemProd != null ? `${dec(margemProd)}%` : "—"}</dd>
-            <dt className="text-stone-500">Média da categoria</dt><dd>{margemCat != null ? `${dec(margemCat)}%` : "—"}</dd>
-            <dt className="text-stone-500">Posição na categoria</dt><dd>{posicao ? `${posicao}º de ${margens.length} em margem` : "—"}</dd>
+            <dt className="text-stone-600">Margem do produto</dt><dd className="font-semibold">{margemProd != null ? `${dec(margemProd)}%` : "—"}</dd>
+            <dt className="text-stone-600">Média da categoria</dt><dd>{margemCat != null ? `${dec(margemCat)}%` : "—"}</dd>
+            <dt className="text-stone-600">Posição na categoria</dt><dd>{posicao ? `${posicao}º de ${margens.length} em margem` : "—"}</dd>
           </dl>
           {margemProd != null && margemCat != null && (
             <p className="mt-2 text-sm">{margemProd >= margemCat ? "▲ Margem acima da média da categoria." : "▼ Margem abaixo da média da categoria: vale rever o preço de venda."}</p>
@@ -86,10 +86,10 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
         </Cartao>
         <Cartao titulo="Histórico resumido">
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-            <dt className="text-stone-500">Total gasto</dt><dd>{brl(gastoTotal)}</dd>
-            <dt className="text-stone-500">Quantidade comprada</dt><dd>{dec(qtdTotal)} {produto.unidade}</dd>
-            <dt className="text-stone-500">Custo médio</dt><dd>{qtdTotal > 0 ? brl(gastoTotal / qtdTotal) : "—"}</dd>
-            <dt className="text-stone-500">Custo: 1ª → última</dt>
+            <dt className="text-stone-600">Total gasto</dt><dd>{brl(gastoTotal)}</dd>
+            <dt className="text-stone-600">Quantidade comprada</dt><dd>{dec(qtdTotal)} {produto.unidade}</dd>
+            <dt className="text-stone-600">Custo médio</dt><dd>{qtdTotal > 0 ? brl(gastoTotal / qtdTotal) : "—"}</dd>
+            <dt className="text-stone-600">Custo: 1ª → última</dt>
             <dd className={aumentoCusto != null && aumentoCusto > 0 ? "text-red-700" : ""}>{aumentoCusto != null ? `${aumentoCusto > 0 ? "▲ +" : "▼ "}${dec(aumentoCusto)}%` : "—"}</dd>
           </dl>
         </Cartao>
@@ -101,7 +101,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
             { chave: "venda", nome: "Preço de venda", cor: COR.s1 },
             { chave: "custo", nome: "Preço de compra", cor: COR.s2 },
           ]} />
-          <p className="mt-2 text-xs text-stone-500">A distância entre as linhas é o que sobra por unidade (antes do imposto).</p>
+          <p className="mt-2 text-xs text-stone-600">A distância entre as linhas é o que sobra por unidade (antes do imposto).</p>
         </Cartao>
       )}
 
@@ -117,7 +117,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
               return (
                 <li key={c.id} className="py-2">
                   <div className="flex flex-wrap justify-between gap-2">
-                    <span>{dataBR(c.data)}{dias != null && <span className="text-xs text-stone-500"> · {dias} dias após a anterior</span>}</span>
+                    <span>{dataBR(c.data)}{dias != null && <span className="text-xs text-stone-600"> · {dias} dias após a anterior</span>}</span>
                     <span className="flex gap-3 text-xs tabular-nums">
                       <span>compra <b>{num(c.preco_compra)}</b></span><span>venda <b>{num(c.preco_venda)}</b></span>
                       <span>qtd <b>{dec(c.quantidade)}</b></span>

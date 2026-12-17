@@ -50,7 +50,7 @@ export default async function SaidasPage({ searchParams }: PageProps<"/saidas">)
       <Titulo acao={<SeletorMes mes={mes} base="/saidas" />}>Saídas</Titulo>
 
       <Cartao titulo="Pagar agora" className={urgente ? "border-red-200 bg-red-50/60" : grupos.length ? "border-amber-300 bg-amber-50" : ""}>
-        {grupos.length === 0 ? <p className="text-sm text-stone-500">Nada vencido, nem vencendo hoje ou amanhã.</p> : (
+        {grupos.length === 0 ? <p className="text-sm text-stone-600">Nada vencido, nem vencendo hoje ou amanhã.</p> : (
           <div className="grid gap-4">
             {grupos.map(({ titulo, g, cor }) => (
               <div key={titulo}>
@@ -83,7 +83,7 @@ export default async function SaidasPage({ searchParams }: PageProps<"/saidas">)
             <ListaBoletos boletos={listaDia} compacta />
             {fixosNoDia.map((f) => (
               <p key={f.id} className="flex justify-between border-t border-stone-100 py-2 text-sm">
-                <span>{f.gastos_fixos?.descricao} <span className="text-xs text-stone-500">(gasto fixo{f.pago ? ", pago" : ""})</span></span>
+                <span>{f.gastos_fixos?.descricao} <span className="text-xs text-stone-600">(gasto fixo{f.pago ? ", pago" : ""})</span></span>
                 <span className="tabular-nums">{brl(f.valor)}</span>
               </p>
             ))}
@@ -103,7 +103,7 @@ export default async function SaidasPage({ searchParams }: PageProps<"/saidas">)
           <div className="mt-3">
             <p className="mb-2 flex justify-between text-sm text-stone-600">
               <span>{plural(busca.data?.length ?? 0, "resultado")} · total {brl((busca.data ?? []).reduce((a, b) => a + Number(b.valor), 0))}</span>
-              <Link href={`/saidas?mes=${mes}`} className="text-stone-500">limpar</Link>
+              <Link href={`/saidas?mes=${mes}`} className="text-stone-600">limpar</Link>
             </p>
             <ListaBoletos boletos={busca.data ?? []} />
           </div>

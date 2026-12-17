@@ -50,7 +50,7 @@ export default async function FiadoPage({ searchParams }: PageProps<"/fiado">) {
       </form>
 
       {q && (
-        <Cartao titulo={`Resultado para “${q}”`} acao={<Link href={`/fiado?mes=${mes}`} className="text-sm text-stone-500">limpar</Link>}>
+        <Cartao titulo={`Resultado para “${q}”`} acao={<Link href={`/fiado?mes=${mes}`} className="text-sm text-stone-600">limpar</Link>}>
           {porCliente.size === 0 ? <Vazio>Nenhum cliente encontrado.</Vazio> : (
             <div className="grid gap-3">
               {[...porCliente.entries()].map(([id, c]) => (
@@ -99,7 +99,7 @@ export default async function FiadoPage({ searchParams }: PageProps<"/fiado">) {
         {linhas.length === 0 ? <Vazio>Nenhum fiado neste mês.</Vazio> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-stone-500">
+              <thead className="text-left text-xs text-stone-600">
                 <tr><th className="py-2">Cliente</th><th className="n pl-2">Fiado</th><th className="n hidden sm:table-cell">Pago</th><th className="n">Devendo</th></tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -107,7 +107,7 @@ export default async function FiadoPage({ searchParams }: PageProps<"/fiado">) {
                   <tr key={l.cliente_id}>
                     <td className="py-2"><Link href={`/fiado/cliente/${l.cliente_id}`} className="text-marca-800 hover:underline">{l.nome}</Link></td>
                     <td className="n">{brl(l.total_fiado)}</td>
-                    <td className="n hidden text-stone-500 sm:table-cell">{brl(l.total_pago)}</td>
+                    <td className="n hidden text-stone-600 sm:table-cell">{brl(l.total_pago)}</td>
                     <td className={`n pl-3 font-medium ${Number(l.saldo) > 0 ? corReceber : "text-emerald-700"}`}>{brl(l.saldo)}</td>
                   </tr>
                 ))}
@@ -125,13 +125,13 @@ type Devedor = Awaited<ReturnType<typeof fiadoAReceber>>["clientes"][number];
 function TabelaDevedores({ clientes }: { clientes: Devedor[] }) {
   return (
     <table className="w-full text-sm">
-      <thead className="text-left text-xs text-stone-500">
+      <thead className="text-left text-xs text-stone-600">
         <tr><th className="py-2">Cliente</th><th className="n hidden sm:table-cell">Meses em aberto</th><th className="n hidden sm:table-cell">Desde</th><th className="n">Deve</th></tr>
       </thead>
       <tbody className="divide-y divide-stone-100">
         {clientes.map((c) => (
           <tr key={c.cliente_id}>
-            <td className="py-2"><Link href={`/fiado/cliente/${c.cliente_id}`} className="block text-marca-800 hover:underline">{c.nome}<span className="block text-xs text-stone-500 sm:hidden">{plural(c.meses, "mês", "meses")} em aberto</span></Link></td>
+            <td className="py-2"><Link href={`/fiado/cliente/${c.cliente_id}`} className="block text-marca-800 hover:underline">{c.nome}<span className="block text-xs text-stone-600 sm:hidden">{plural(c.meses, "mês", "meses")} em aberto</span></Link></td>
             <td className="n hidden text-stone-600 sm:table-cell">{c.meses}</td>
             <td className="n hidden text-stone-600 sm:table-cell">{nomeMes(c.desde).toLowerCase()}</td>
             <td className={`n pl-3 font-semibold ${corReceber}`}>{brl(c.total)}</td>

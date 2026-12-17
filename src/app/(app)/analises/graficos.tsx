@@ -21,17 +21,17 @@ const fmtEixo = (f: Formato) => (v: number) =>
   f === "pct" ? `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`
   : f === "num" ? v.toLocaleString("pt-BR", { notation: "compact" }) : compacto(v);
 
-const eixo = { fontSize: 13, fill: "#57534e" };
+const eixo = { fontSize: 15, fill: "#44403c" };
 const grade = <CartesianGrid stroke="#e7e5e4" vertical={false} />;
 const dica = (f: Formato = "brl") => (
   <Tooltip
     formatter={(v) => fmtValor(f)(Number(v))}
     cursor={{ fill: "rgba(120,113,108,0.08)", stroke: "#a8a29e" }}
-    contentStyle={{ borderRadius: 8, borderColor: "#d6d3d1", fontSize: 13 }}
+    contentStyle={{ borderRadius: 8, borderColor: "#d6d3d1", fontSize: 16 }}
     labelStyle={{ fontWeight: 600, color: "#1c1917" }}
   />
 );
-const legenda = <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 13, color: "#44403c" }} />;
+const legenda = <Legend iconType="circle" iconSize={12} wrapperStyle={{ fontSize: 15, color: "#292524" }} />;
 
 export function Barras({ dados, series, empilhado, altura = 400, rotuloX = "rotulo", formato = "brl" }:
   { dados: Linha[]; series: Serie[]; empilhado?: boolean; altura?: number; rotuloX?: string; formato?: Formato }) {
@@ -41,7 +41,7 @@ export function Barras({ dados, series, empilhado, altura = 400, rotuloX = "rotu
         <BarChart data={dados} margin={{ top: 8, right: 8, left: 8, bottom: 0 }} barGap={2} barCategoryGap="20%">
           {grade}
           <XAxis dataKey={rotuloX} tick={eixo} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} />
-          <YAxis tickFormatter={fmtEixo(formato)} tick={eixo} tickLine={false} axisLine={false} width={72} />
+          <YAxis tickFormatter={fmtEixo(formato)} tick={eixo} tickLine={false} axisLine={false} width={92} />
           <ReferenceLine y={0} stroke="#78716c" />
           {dica(formato)}
           {series.length > 1 && legenda}
@@ -64,7 +64,7 @@ export function BarrasHorizontais({ dados, cor = COR.s1, altura, formato = "brl"
         <BarChart data={dados} layout="vertical" margin={{ top: 0, right: 16, left: 8, bottom: 0 }}>
           <CartesianGrid stroke="#e7e5e4" horizontal={false} />
           <XAxis type="number" tickFormatter={fmtEixo(formato)} tick={eixo} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="nome" tick={{ ...eixo, fontSize: 12 }} tickLine={false} axisLine={false} width={190} />
+          <YAxis type="category" dataKey="nome" tick={{ ...eixo, fontSize: 14 }} tickLine={false} axisLine={false} width={230} />
           {dica(formato)}
           <Bar isAnimationActive={false} dataKey="valor" name={nomeSerie} fill={cor} radius={[0, 4, 4, 0]} maxBarSize={22} />
         </BarChart>
@@ -81,7 +81,7 @@ export function Linhas({ dados, series, altura = 400, rotuloX = "rotulo", format
         <LineChart data={dados} margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
           {grade}
           <XAxis dataKey={rotuloX} tick={eixo} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} />
-          <YAxis tickFormatter={fmtEixo(formato)} tick={eixo} tickLine={false} axisLine={false} width={72} />
+          <YAxis tickFormatter={fmtEixo(formato)} tick={eixo} tickLine={false} axisLine={false} width={92} />
           {dica(formato)}
           {series.length > 1 && legenda}
           {series.map((s) => (

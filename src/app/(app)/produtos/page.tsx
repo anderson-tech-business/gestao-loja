@@ -61,7 +61,7 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
 
       {soma && (
         <Cartao titulo="Somatória pela última compra de cada produto">
-          <p className="mb-3 text-xs text-stone-500">Compra × quantidade e venda × quantidade da compra mais recente. Lucro líquido já desconta {dec(aliquota * 100)}% de imposto sobre a venda.</p>
+          <p className="mb-3 text-xs text-stone-600">Compra × quantidade e venda × quantidade da compra mais recente. Lucro líquido já desconta {dec(aliquota * 100)}% de imposto sobre a venda.</p>
           <Kpis>
             <Kpi rotulo="Total de compra" valor={brl(t.c)} />
             <Kpi rotulo="Total de venda" valor={brl(t.v)} />
@@ -70,7 +70,7 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
           </Kpis>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
-              <thead className="text-left text-xs text-stone-500"><tr><th className="py-2">Categoria</th><th className="n">Produtos</th><th className="n">Compra</th><th className="n">Venda</th><th className="n">Lucro líq.</th><th className="w-1/4" /></tr></thead>
+              <thead className="text-left text-xs text-stone-600"><tr><th className="py-2">Categoria</th><th className="n">Produtos</th><th className="n">Compra</th><th className="n">Venda</th><th className="n">Lucro líq.</th><th className="w-1/4" /></tr></thead>
               <tbody className="divide-y divide-stone-100">
                 {linhasSoma.map((s) => (
                   <tr key={s.categoria_id}>
@@ -97,7 +97,7 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
                 <Link href={`/produtos/${p.produto_id}`} className="-mx-2 grid gap-1 rounded-lg px-2 py-2.5 text-sm hover:bg-stone-50 sm:grid-cols-[1fr_auto]">
                   <span>
                     <span className="font-medium">{p.nome}</span>
-                    <span className="block text-xs text-stone-500">{p.categoria}{p.data && ` · última compra ${dataBR(p.data)}`}
+                    <span className="block text-xs text-stone-600">{p.categoria}{p.data && ` · última compra ${dataBR(p.data)}`}
                       {p.dias_ultimo_intervalo != null && ` · ${p.dias_ultimo_intervalo} dias desde a anterior`}
                       {p.media_dias_entre_compras != null && ` · média ${dec(p.media_dias_entre_compras)} dias`}</span>
                   </span>

@@ -58,7 +58,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         {v.saidas && <Cartao titulo="Boletos a pagar"
           className={cn(urgente ? "border-red-200 bg-red-50/60" : grupos.length ? "border-amber-300 bg-amber-50" : "")}
           acao={<Link href="/saidas" className="flex min-h-10 items-center text-sm text-marca-800">ver saídas ›</Link>}>
-          {grupos.length === 0 ? <p className="text-sm text-stone-500">Nada vencido, nem vencendo hoje ou amanhã.</p> : (
+          {grupos.length === 0 ? <p className="text-sm text-stone-600">Nada vencido, nem vencendo hoje ou amanhã.</p> : (
             <div className="grid gap-3">
               {grupos.map(({ titulo, g, cor }) => (
                 <div key={titulo}>
@@ -68,7 +68,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                   <ul className="mt-1 divide-y divide-stone-200/70">
                     {g.lista.map((b) => (
                       <li key={b.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                        <span className="min-w-0">{b.descricao}{titulo === "Vencidos" && <span className="text-xs text-stone-500"> · {dataBR(b.vencimento)}</span>}</span>
+                        <span className="min-w-0">{b.descricao}{titulo === "Vencidos" && <span className="text-xs text-stone-600"> · {dataBR(b.vencimento)}</span>}</span>
                         <span className="flex shrink-0 items-center gap-2">
                           <span className="whitespace-nowrap tabular-nums">{brl(b.valor)}</span>
                           <BotaoAcao acao={alternarPagoBoleto} campos={{ id: b.id, pago: "1" }} variante="primario">Pagar</BotaoAcao>
@@ -86,16 +86,16 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           {tCaixa ? (
             <>
               <p className="text-3xl font-bold tabular-nums lg:text-4xl">{brl(tCaixa.totalDia)}</p>
-              <p className="text-sm text-stone-500">entrada {brl(tCaixa.totalEntrada)} · conferência {brl(tCaixa.conferencia)}</p>
+              <p className="text-sm text-stone-600">entrada {brl(tCaixa.totalEntrada)} · conferência {brl(tCaixa.conferencia)}</p>
             </>
-          ) : <p className="text-sm text-stone-500">Ainda não lançado.</p>}
+          ) : <p className="text-sm text-stone-600">Ainda não lançado.</p>}
           <div className="mt-3"><LinkBotao href={`/caixa/dia/${hoje}`} variante={tCaixa ? "secundario" : "primario"}>{tCaixa ? "Editar caixa de hoje" : "Lançar caixa de hoje"}</LinkBotao></div>
-          {resumo && <p className="mt-3 text-xs text-stone-500">Saldo de {nomeMes(mes)}: {brl(resumo.saldo)}</p>}
+          {resumo && <p className="mt-3 text-xs text-stone-600">Saldo de {nomeMes(mes)}: {brl(resumo.saldo)}</p>}
         </Cartao>}
 
         {v.fiado && <Cartao titulo="Fiado a receber" acao={<Link href="/fiado" className="flex min-h-10 items-center text-sm text-marca-800">ver fiado ›</Link>}>
           <p className={cn("text-3xl font-bold tabular-nums lg:text-4xl", corReceber)}>{brl(fiado.total)}</p>
-          <p className="text-sm text-stone-500">{plural(fiado.clientes.length, "cliente")} devendo, somando todos os meses</p>
+          <p className="text-sm text-stone-600">{plural(fiado.clientes.length, "cliente")} devendo, somando todos os meses</p>
           {fiado.clientes.length > 0 && (
             <ul className="mt-2 grid gap-1 text-sm">
               {fiado.clientes.slice(0, 3).map((c) => (
@@ -110,7 +110,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
         {v.produtos && <Cartao titulo="Lucro estimado do estoque" acao={<Link href="/produtos?soma=1" className="flex min-h-10 items-center text-sm text-marca-800">somatória ›</Link>}>
           <p className="text-3xl font-bold tabular-nums lg:text-4xl text-emerald-700">{brl(lucro)}</p>
-          <p className="text-sm text-stone-500">sobre {brl(venda)} em vendas (última compra de cada produto, já sem o imposto)</p>
+          <p className="text-sm text-stone-600">sobre {brl(venda)} em vendas (última compra de cada produto, já sem o imposto)</p>
         </Cartao>}
       </div>
       {v.analises && <Cartao titulo="Receita × despesas · últimos 12 meses" acao={<Link href="/analises" className="text-sm text-marca-800 hover:underline">análise completa ›</Link>}>

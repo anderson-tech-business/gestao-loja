@@ -19,7 +19,7 @@ export function FormNovoProduto({ categorias, categoriaAtual, hoje }: { categori
       <Campo rotulo="…ou nova categoria"><input name="nova_categoria" className={inputCls} /></Campo>
       <Campo rotulo="Nome do produto" className="sm:col-span-2"><input name="nome" required className={inputCls} /></Campo>
       <CamposCadastro />
-      <p className="text-xs text-stone-500 sm:col-span-2">Primeira compra (opcional):</p>
+      <p className="text-xs text-stone-600 sm:col-span-2">Primeira compra (opcional):</p>
       <CamposCompra hoje={hoje} obrigatorio={false} />
       <Enviar className="sm:col-span-2">Cadastrar produto</Enviar>
     </Formulario>

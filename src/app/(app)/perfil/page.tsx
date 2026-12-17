@@ -53,7 +53,7 @@ export default async function PerfilPage() {
               {usuarios.map((u) => (
                 <li key={u.user_id} className="py-4">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="font-semibold">{u.nome || u.email}{u.nome && <span className="font-normal text-stone-500"> · {u.email}</span>}</p>
+                    <p className="font-semibold">{u.nome || u.email}{u.nome && <span className="font-normal text-stone-600"> · {u.email}</span>}</p>
                     <p className="text-sm text-stone-600">
                       {u.admin ? "Administradora" : resumo(u)}{!u.ativo && " · desativado"} · desde {dataBR(u.criado_em.slice(0, 10))}
                     </p>

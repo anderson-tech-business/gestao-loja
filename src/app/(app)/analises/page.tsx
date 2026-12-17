@@ -86,7 +86,7 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
     <>
       <Titulo>Análises</Titulo>
       <nav aria-label="Período" className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-semibold uppercase tracking-wide text-stone-500">Período:</span>
+        <span className="text-sm font-semibold uppercase tracking-wide text-stone-600">Período:</span>
         {(Object.keys(PERIODOS) as Periodo[]).map((p) => (
           <Link key={p} href={`/analises?periodo=${p}`} aria-current={p === periodo && !personalizado ? "page" : undefined}
             className={cn("inline-flex min-h-10 items-center rounded-md border px-4 text-sm font-semibold",
@@ -99,7 +99,7 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
           <label className="flex items-center gap-1 text-sm">até <input type="month" name="ate" defaultValue={fim} className={cn(inputCls, "w-40")} /></label>
           <button className={cn("min-h-10 rounded-md px-4 text-sm font-semibold", personalizado ? "bg-grafite-900 text-white" : "bg-marca-700 text-white hover:bg-marca-800")}>Aplicar</button>
         </form>
-        <span className="text-xs text-stone-500">* {nomeMes(mesAtual)} ainda em andamento</span>
+        <span className="text-xs text-stone-600">* {nomeMes(mesAtual)} ainda em andamento</span>
       </nav>
 
       {/* Mês fechado em destaque, com comparações */}
@@ -120,7 +120,7 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
         </Cartao>
         <Cartao titulo="Lucro por mês">
           <Barras dados={dados} series={[{ chave: "lucro", nome: "Lucro", cor: COR.s3 }]} />
-          <p className="mt-2 text-xs text-stone-500">Lucro = vendas do caixa − (boletos + gastos fixos + saídas da gaveta). Abaixo da linha do zero = mês no prejuízo.</p>
+          <p className="mt-2 text-xs text-stone-600">Lucro = vendas do caixa − (boletos + gastos fixos + saídas da gaveta). Abaixo da linha do zero = mês no prejuízo.</p>
         </Cartao>
         <Cartao titulo="Crescimento das vendas: este ano × ano anterior">
           <Linhas dados={anoContraAno} series={[
@@ -137,12 +137,12 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
         </Cartao>
         <Cartao titulo="Compras de mercadoria por mês">
           <Barras dados={dados} series={[{ chave: "compras", nome: "Compras", cor: COR.s2 }]} />
-          <p className="mt-2 text-xs text-stone-500">Soma de preço de compra × quantidade lançados em Produtos (no período: {brl(totPeriodo.compras)}).</p>
+          <p className="mt-2 text-xs text-stone-600">Soma de preço de compra × quantidade lançados em Produtos (no período: {brl(totPeriodo.compras)}).</p>
         </Cartao>
         <Cartao titulo="Gasto com compras por categoria (período)">
           {categorias.length ? (
             <BarrasHorizontais dados={categorias.slice(0, 12).map((c) => ({ nome: c.categoria, valor: c.total }))} />
-          ) : <p className="text-sm text-stone-500">Nenhuma compra no período.</p>}
+          ) : <p className="text-sm text-stone-600">Nenhuma compra no período.</p>}
         </Cartao>
         <Cartao titulo="Como os clientes pagam">
           <Barras empilhado dados={dados} series={[
@@ -170,12 +170,12 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
             { chave: "pctFixos", nome: "Gastos fixos ÷ vendas", cor: COR.s2 },
             { chave: "pctCompras", nome: "Compras de mercadoria ÷ vendas", cor: COR.s3 },
           ]} />
-          <p className="mt-2 text-xs text-stone-500">Se uma linha sobe e as vendas não acompanham, aquele gasto está pesando mais.</p>
+          <p className="mt-2 text-xs text-stone-600">Se uma linha sobe e as vendas não acompanham, aquele gasto está pesando mais.</p>
         </Cartao>
         <Cartao titulo="Média de vendas por dia da semana">
           <Barras formato="brl" rotuloX="nome" dados={semana.map((d) => ({ nome: d.nome, media: d.media }))}
             series={[{ chave: "media", nome: "Média por dia", cor: COR.s1 }]} />
-          <p className="mt-2 text-xs text-stone-500">Com base em {diarias.length} dias de caixa lançados no período. Ajuda a decidir horário, equipe e promoções.</p>
+          <p className="mt-2 text-xs text-stone-600">Com base em {diarias.length} dias de caixa lançados no período. Ajuda a decidir horário, equipe e promoções.</p>
         </Cartao>
         <Cartao titulo="Média de vendas por dia trabalhado">
           <Linhas dados={dados} series={[{ chave: "ticketDia", nome: "Vendas ÷ dias com caixa", cor: COR.s1 }]} />
@@ -192,14 +192,14 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
         </Cartao>
         <Cartao titulo="Lucro acumulado no período" className="2xl:col-span-2">
           <Linhas dados={lucroAcumulado} series={[{ chave: "acumulado", nome: "Lucro acumulado", cor: COR.s3 }]} />
-          <p className="mt-2 text-xs text-stone-500">Subindo = a loja está juntando dinheiro; descendo = os gastos estão maiores que as vendas.</p>
+          <p className="mt-2 text-xs text-stone-600">Subindo = a loja está juntando dinheiro; descendo = os gastos estão maiores que as vendas.</p>
         </Cartao>
       </div>
 
       <Cartao titulo={`O que melhorou e o que piorou · ${nomeMes(fechado)}`}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
+            <thead className="text-left text-xs uppercase tracking-wide text-stone-600">
               <tr>
                 <th className="py-2">Indicador</th><th className="n">{curto(fechado)}</th>
                 <th className="n">vs. {curto(deslocarMes(fechado, -1))}</th><th className="n">vs. {curto(deslocarMes(fechado, -12))}</th>
@@ -228,7 +228,7 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
           <summary className="inline-flex min-h-10 cursor-pointer items-center text-sm font-semibold text-marca-800">Ver os números de cada mês</summary>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[820px] text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-stone-500">
+              <thead className="text-left text-xs uppercase tracking-wide text-stone-600">
                 <tr><th className="py-2">Mês</th><th className="n">Receita</th><th className="n">Boletos</th><th className="n">Fixos</th><th className="n">Saídas</th><th className="n">Despesas</th><th className="n">Lucro</th><th className="n">Margem</th><th className="n">Compras</th></tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -248,7 +248,7 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
             </table>
           </div>
         </details>
-        <p className="mt-2 text-xs text-stone-500">Boletos e gastos fixos começam em janeiro de 2026 (antes disso só há vendas e saídas do caixa), então o lucro de 2025 aparece maior do que foi.</p>
+        <p className="mt-2 text-xs text-stone-600">Boletos e gastos fixos começam em janeiro de 2026 (antes disso só há vendas e saídas do caixa), então o lucro de 2025 aparece maior do que foi.</p>
       </Cartao>
     </>
   );
@@ -258,12 +258,12 @@ function Destaque({ rotulo, valor, anterior, anoPassado, melhorSobe, nota }:
   { rotulo: string; valor?: number; anterior?: number; anoPassado?: number; melhorSobe: boolean; nota?: string }) {
   return (
     <div className="rounded-lg border border-stone-200 border-t-4 border-t-marca-600 bg-white p-4 shadow-sm lg:p-5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{rotulo}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-stone-600">{rotulo}</p>
       <p className="mt-1 font-display text-3xl font-bold tabular-nums lg:text-4xl">{valor === undefined ? "—" : brl(valor)}</p>
       <div className="mt-2 grid gap-1 text-sm">
         {anterior !== undefined && <p>vs. mês anterior: <Mudanca atual={valor ?? null} base={anterior} melhorSobe={melhorSobe} /></p>}
         {anoPassado !== undefined && <p>vs. ano passado: <Mudanca atual={valor ?? null} base={anoPassado} melhorSobe={melhorSobe} /></p>}
-        {nota && <p className="text-xs text-stone-500">{nota}</p>}
+        {nota && <p className="text-xs text-stone-600">{nota}</p>}
       </div>
     </div>
   );

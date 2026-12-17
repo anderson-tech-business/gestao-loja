@@ -14,14 +14,14 @@ export function ListaBoletos({ boletos, compacta }: { boletos: BoletoLinha[]; co
         const p = parcela(b.descricao);
         const vencido = !b.pago && b.vencimento < hoje;
         return (
-          <li key={b.id} className={`py-2 text-sm ${b.pago ? "text-stone-500" : ""}`}>
+          <li key={b.id} className={`py-2 text-sm ${b.pago ? "text-stone-600" : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-medium">
                   {b.descricao}
                   {p && <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 text-xs font-normal text-stone-600">parcela {p.parcela}/{p.total}</span>}
                 </p>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-stone-600">
                   vence {dataBR(b.vencimento)}
                   {b.pago ? <span className="text-emerald-700"> · pago</span> : vencido ? <span className="text-red-700"> · vencido</span> : null}
                   {b.observacao && <> · {b.observacao}</>}

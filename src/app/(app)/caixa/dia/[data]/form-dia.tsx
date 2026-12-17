@@ -37,7 +37,7 @@ export function FormDia({ data, valores, cego = false }: { data: string; valores
       {GRUPOS.map((g) => (
         <fieldset key={g.titulo} className="grid gap-2">
           <legend className="mb-1 text-sm font-semibold text-stone-800">{g.titulo}</legend>
-          {g.ajuda && <p className="-mt-1 text-xs text-stone-500">{g.ajuda}</p>}
+          {g.ajuda && <p className="-mt-1 text-xs text-stone-600">{g.ajuda}</p>}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {g.campos.map(([k, rotulo]) => (
               <Campo key={k} rotulo={rotulo}>
@@ -53,9 +53,9 @@ export function FormDia({ data, valores, cego = false }: { data: string; valores
       </Campo>
       <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] -mx-4 grid gap-2 border-t border-stone-200 bg-white/95 px-4 pt-3 pb-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
         {!cego && <div className="grid grid-cols-3 gap-2 rounded-lg bg-stone-50 p-3 text-sm" aria-live="polite">
-          <div><p className="text-xs text-stone-500">Vendas do dia</p><p className="font-semibold tabular-nums">{brl(t.totalDia)}</p></div>
-          <div><p className="text-xs text-stone-500">Entrada (+ fiado)</p><p className="font-semibold tabular-nums">{brl(t.totalEntrada)}</p></div>
-          <div><p className="text-xs text-stone-500">Conferência</p><p className={`font-semibold tabular-nums ${diferente ? "text-amber-700" : ""}`}>{brl(t.conferencia)}</p></div>
+          <div><p className="text-xs text-stone-600">Vendas do dia</p><p className="font-semibold tabular-nums">{brl(t.totalDia)}</p></div>
+          <div><p className="text-xs text-stone-600">Entrada (+ fiado)</p><p className="font-semibold tabular-nums">{brl(t.totalEntrada)}</p></div>
+          <div><p className="text-xs text-stone-600">Conferência</p><p className={`font-semibold tabular-nums ${diferente ? "text-amber-700" : ""}`}>{brl(t.conferencia)}</p></div>
         </div>}
         <Enviar className="min-h-11">Salvar caixa do dia</Enviar>
       </div>

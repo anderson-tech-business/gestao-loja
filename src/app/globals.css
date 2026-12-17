@@ -20,10 +20,23 @@
   --color-grafite-900: #18181b;
 
   --color-sinal: #facc15; /* amarelo de sinalização */
+
+  /* Textos pequenos maiores (com a base de 18px: xs ≈ 15px, sm ≈ 17px). */
+  --text-xs: 0.85rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.95rem;
+  --text-sm--line-height: 1.5;
+}
+
+/* Leitura confortável para quem enxerga pouco: base de 18px (tudo em rem cresce junto)
+   e os tamanhos pequenos do Tailwind ficam maiores. */
+html {
+  font-size: 112.5%;
 }
 
 body {
   font-family: var(--font-sans);
+  line-height: 1.55;
 }
 
 h1, h2, .titulo-display {
