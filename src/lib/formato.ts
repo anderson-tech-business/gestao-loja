@@ -10,6 +10,20 @@ export function brl(v: number | string | null | undefined): string {
 
 const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 
+const milesimos = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
+
+/** Quantidade para editar, sem perder casas: 1.125 → "1,125", 1500 → "1.500". */
+export function qtd(v: number | string | null | undefined): string {
+  return milesimos.format(Number(v ?? 0));
+}
+
+const moedaFina = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+
+/** Custo unitário, que pode ter frações de centavo: 0.035 → "0,035", 8.7 → "8,70". */
+export function custo(v: number | string | null | undefined): string {
+  return moedaFina.format(Number(v ?? 0));
+}
+
 /** Percentuais e quantidades sem zeros sobrando: 8 → "8", 42.3 → "42,3". */
 export function dec(v: number | string | null | undefined): string {
   return decimal.format(Number(v ?? 0));
@@ -20,13 +34,14 @@ export function num(v: number | string | null | undefined): string {
   return moeda.format(Number(v ?? 0));
 }
 
-/** Converte "1.234,56", "1234.56", "(10,00)" em número. Retorna null se inválido. */
+/** Converte "1.234,56", "1234.56", "1.500" (mil e quinhentos), "(10,00)" em número. Retorna null se inválido. */
 export function lerValor(txt: string | null | undefined): number | null {
   let s = String(txt ?? "").replace(/R\$|\s/g, "");
   if (!s) return null;
   const neg = /^\(.*\)$/.test(s) || s.startsWith("-");
   s = s.replace(/[()\-]/g, "");
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ""); // ponto de milhar
   const n = Number(s);
   if (!Number.isFinite(n)) return null;
   return neg ? -n : n;

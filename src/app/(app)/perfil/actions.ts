@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { falha, sucesso, validar, type Estado } from "@/lib/acao";
+import { NADA_GRAVADO, falha, sucesso, validar, type Estado } from "@/lib/acao";
 import { MODULOS, exigirAdmin, type Modulo, type Nivel } from "@/lib/permissoes";
 import { codigoValido, conferirCodigo, fatorVerificado } from "@/lib/mfa";
 import { exigirUsuario } from "@/lib/supabase/server";
@@ -81,8 +81,9 @@ export async function salvarPermissoes(_: Estado, fd: FormData): Promise<Estado>
   if (v.dados.user_id === usuario.id && (!admin || !ativo)) {
     return falha("Você não pode tirar o seu próprio acesso de administradora.");
   }
-  const { error } = await sb.from("perfis").update({ admin, ativo, permissoes: lerPermissoes(fd) }).eq("user_id", v.dados.user_id);
+  const { data, error } = await sb.from("perfis").update({ admin, ativo, permissoes: lerPermissoes(fd) }).eq("user_id", v.dados.user_id).select("user_id");
   if (error) return falha("Não foi possível salvar as permissões.");
+  if (!data?.length) return falha(NADA_GRAVADO);
   revalidatePath("/", "layout");
   return sucesso("Permissões salvas.");
 }

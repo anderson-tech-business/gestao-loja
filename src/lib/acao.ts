@@ -17,6 +17,13 @@ export const zValor = (opts: { min?: number; permitirNegativo?: boolean } = {}) 
     ),
   );
 
+/** Quantidade escrita como "10,5", "10.5" ou "1.500". */
+const lerQuantidade = z.number({ error: "Quantidade inválida" }).min(0, "Quantidade não pode ser negativa");
+export const zQuantidade = z.preprocess((v) => (typeof v === "string" ? lerValor(v) : v), lerQuantidade);
+/** Quantidade opcional: vazio vira null; texto inválido é recusado. */
+export const zQuantidadeOpcional = z.preprocess(
+  (v) => (typeof v === "string" ? (v.trim() === "" ? null : (lerValor(v) ?? Number.NaN)) : v), lerQuantidade.nullable());
+
 /** Campo de valor opcional: vazio vira 0. */
 export const zValorOuZero = z.preprocess(
   (v) => (typeof v === "string" ? (v.trim() === "" ? 0 : lerValor(v)) : (v ?? 0)),
@@ -26,6 +33,9 @@ export const zValorOuZero = z.preprocess(
 export const zData = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").refine((s) => !Number.isNaN(Date.parse(s)), "Data inválida");
 export const zId = z.coerce.number().int().positive();
 export const zTexto = (nome: string, max = 200) => z.string().trim().min(1, `Informe ${nome}`).max(max);
+
+/** Alterar/excluir não dá erro no banco quando nenhuma linha é atingida; nesse caso nada foi gravado. */
+export const NADA_GRAVADO = "Nada foi gravado: este registro não existe mais ou você não pode alterá-lo. Atualize a página.";
 
 /** Converte FormData em objeto e valida. */
 export function validar<T extends z.ZodType>(schema: T, fd: FormData): { dados: z.infer<T> } | { erro: string } {

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { BotaoAcao } from "@/components/formulario";
 import { Abrir, Cartao, Kpi, Kpis, Titulo, Vazio } from "@/components/ui";
 import { intervalosCompras, lucroLiquido, margem } from "@/lib/calculos";
-import { brl, dataBR, dec, diasEntre, hojeISO, num, plural } from "@/lib/formato";
+import { brl, custo, dataBR, dec, diasEntre, hojeISO, num, plural } from "@/lib/formato";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { excluirCompra } from "../actions";
 import { FormCompra, FormProduto } from "../forms";
@@ -49,7 +49,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
       <Titulo acao={<Link href={`/produtos?cat=${produto.categoria_id}`} className="text-sm text-stone-600">‹ {categoria}</Link>}>{produto.nome}</Titulo>
       {ultima ? (
         <Kpis>
-          <Kpi rotulo="Última compra / venda" valor={`${num(ultima.preco_compra)} / ${num(ultima.preco_venda)}`} detalhe={`${dataBR(ultima.data)} · ${dec(ultima.quantidade)} un.`} />
+          <Kpi rotulo="Última compra / venda" valor={`${custo(ultima.preco_compra)} / ${num(ultima.preco_venda)}`} detalhe={`${dataBR(ultima.data)} · ${dec(ultima.quantidade)} un.`} />
           <Kpi rotulo={`Lucro líquido (−${dec(aliquota * 100)}%)`} valor={brl(lucroLiquido(ultima.preco_compra, ultima.preco_venda, aliquota))}
             detalhe={`margem ${dec(margem(ultima.preco_compra, ultima.preco_venda, aliquota))}%`}
             tom={lucroLiquido(ultima.preco_compra, ultima.preco_venda, aliquota) < 0 ? "neg" : "pos"} />
@@ -119,7 +119,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
                   <div className="flex flex-wrap justify-between gap-2">
                     <span>{dataBR(c.data)}{dias != null && <span className="text-xs text-stone-600"> · {dias} dias após a anterior</span>}</span>
                     <span className="flex gap-3 text-xs tabular-nums">
-                      <span>compra <b>{num(c.preco_compra)}</b></span><span>venda <b>{num(c.preco_venda)}</b></span>
+                      <span>compra <b>{custo(c.preco_compra)}</b></span><span>venda <b>{num(c.preco_venda)}</b></span>
                       <span>qtd <b>{dec(c.quantidade)}</b></span>
                       <span className={liq < 0 ? "text-red-700" : "text-emerald-700"}>lucro <b>{num(liq)}</b> ({dec(margem(c.preco_compra, c.preco_venda, aliquota))}%)</span>
                     </span>

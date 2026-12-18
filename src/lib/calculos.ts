@@ -146,6 +146,21 @@ export function saldoPorCliente(linhas: SaldoMes[]) {
     .sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome));
 }
 
+/**
+ * Pagamentos que quitam o cliente: um por mês em aberto, do mais antigo ao mais novo.
+ * Mês pago a mais (saldo negativo) é crédito e abate os primeiros, então a soma é exatamente o total devido.
+ */
+export function dividirQuitacao(meses: { mes_referencia: string; saldo: number | string }[]) {
+  const ord = meses.map((m) => ({ mes_referencia: m.mes_referencia, c: Math.round(Number(m.saldo) * 100) }))
+    .sort((a, b) => a.mes_referencia.localeCompare(b.mes_referencia));
+  let credito = ord.reduce((a, m) => a + Math.max(0, -m.c), 0);
+  return ord.filter((m) => m.c > 0).map((m) => {
+    const abate = Math.min(credito, m.c);
+    credito -= abate;
+    return { mes_referencia: m.mes_referencia, valor: (m.c - abate) / 100 };
+  }).filter((m) => m.valor > 0);
+}
+
 // ---------------------------------------------------------------- análises
 export type MesAnalise = {
   mes: string; vendas: number; dinheiro: number; cartao: number; pix: number;

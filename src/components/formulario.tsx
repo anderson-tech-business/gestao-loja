@@ -1,29 +1,46 @@
 "use client";
 
-import { useActionState, useEffect, useRef, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import type { Estado } from "@/lib/acao";
+import { avisar } from "./avisos";
 import { cn } from "./ui";
 
 type Acao = (estado: Estado, fd: FormData) => Promise<Estado>;
 
-/** Formulário ligado a uma Server Action, com mensagem de erro/sucesso. */
+/** Mostra o sucesso como aviso fora do formulário, que pode sair da tela ao gravar. */
+const comAviso = (acao: Acao): Acao => async (estado, fd) => {
+  const r = await acao(estado, fd);
+  if (r?.ok) avisar(r.ok);
+  return r;
+};
+
+/** Formulário ligado a uma Server Action, com mensagem de erro/sucesso. `emAviso`: sucesso num aviso fora da lista. */
 export function Formulario({
-  acao, children, className, limparAoSalvar = true, aoSalvar,
-}: { acao: Acao; children: ReactNode; className?: string; limparAoSalvar?: boolean; aoSalvar?: () => void }) {
-  const [estado, enviar] = useActionState(acao, null);
+  acao, children, className, limparAoSalvar = true, aoSalvar, emAviso = false,
+}: { acao: Acao; children: ReactNode; className?: string; limparAoSalvar?: boolean; aoSalvar?: () => void; emAviso?: boolean }) {
+  const [estado, enviar] = useActionState(emAviso ? comAviso(acao) : acao, null);
   const ref = useRef<HTMLFormElement>(null);
+  const tratado = useRef<Estado>(null);
   useEffect(() => {
-    if (estado?.ok) {
-      if (limparAoSalvar) ref.current?.reset();
-      aoSalvar?.();
-    }
+    // Uma vez por resultado: `aoSalvar` muda a cada renderização e não pode repetir a limpeza.
+    if (!estado?.ok || tratado.current === estado) return;
+    tratado.current = estado;
+    if (limparAoSalvar) ref.current?.reset();
+    aoSalvar?.();
   }, [estado, limparAoSalvar, aoSalvar]);
   return (
-    <form ref={ref} action={enviar} className={cn("grid gap-3", className)}>
+    <form ref={ref} action={enviar}
+      // Com `action` sozinho o React limpa os campos até quando dá erro; enviando por aqui, só limpamos ao gravar.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+        startTransition(() => enviar(fd));
+      }}
+      className={cn("grid gap-3", className)}>
       {children}
       {estado?.erro && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{estado.erro}</p>}
-      {estado?.ok && <p role="status" className="rounded-lg bg-marca-50 px-3 py-2 text-sm text-emerald-700">{estado.ok}</p>}
+      {estado?.ok && !emAviso && <p role="status" className="rounded-lg bg-marca-50 px-3 py-2 text-sm text-emerald-700">{estado.ok}</p>}
     </form>
   );
 }
@@ -54,7 +71,7 @@ export function BotaoAcao({ acao, campos, children, variante = "secundario", con
   acao: Acao; campos: Record<string, string | number>; children: ReactNode;
   variante?: "primario" | "secundario" | "perigo"; confirmar?: string;
 }) {
-  const [estado, enviar] = useActionState(acao, null);
+  const [estado, enviar] = useActionState(comAviso(acao), null);
   return (
     <form action={enviar} className="inline">
       {Object.entries(campos).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}

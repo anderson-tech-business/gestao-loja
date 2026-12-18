@@ -1,7 +1,7 @@
 import "server-only";
 import { totaisDia, type DiaCaixa } from "@/lib/calculos";
 import { analiseMensal, fiadoAReceber } from "@/lib/consultas";
-import { hojeISO, somarDias } from "@/lib/formato";
+import { custo, hojeISO, num, somarDias } from "@/lib/formato";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { montarResumo, type DadosResumo } from "./texto";
 
@@ -42,7 +42,7 @@ export async function resumoDoNegocio(): Promise<string> {
     boletosVencidos: bol.filter((b) => b.vencimento < hoje),
     boletosAVencer: bol.filter((b) => b.vencimento >= hoje),
     maisComprados: [...gasto].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([nome, valor]) => ({ nome, valor })),
-    menorMargem: (margens.data ?? []).map((p) => ({ nome: p.nome, valor: Number(p.margem_pct), extra: `compra ${Number(p.preco_compra).toFixed(2)} / venda ${Number(p.preco_venda).toFixed(2)}` })),
+    menorMargem: (margens.data ?? []).map((p) => ({ nome: p.nome, valor: Number(p.margem_pct), extra: `compra ${custo(p.preco_compra)} / venda ${num(p.preco_venda)}` })),
     estoqueBaixo: (estoque.data ?? []).filter((p) => Number(p.estoque_atual ?? 0) <= Number(p.estoque_minimo))
       .slice(0, 20).map((p) => ({ nome: p.nome, valor: Number(p.estoque_atual ?? 0), extra: `${p.unidade ?? "UN"} (mínimo ${Number(p.estoque_minimo)})` })),
   };

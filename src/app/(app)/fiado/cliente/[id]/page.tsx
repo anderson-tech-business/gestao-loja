@@ -19,8 +19,9 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
   ]);
   if (!cliente) notFound();
   const hoje = hojeISO();
-  const totalGeral = (meses ?? []).reduce((a, m) => a + Number(m.saldo), 0);
-  const abertos = (meses ?? []).filter((m) => Number(m.saldo) > 0);
+  const totalGeral = (meses ?? []).reduce((a, m) => a + Math.round(Number(m.saldo) * 100), 0) / 100;
+  // Sem dívida no total, um mês ainda positivo está coberto pelo crédito de outro.
+  const abertos = totalGeral > 0 ? (meses ?? []).filter((m) => Number(m.saldo) > 0) : [];
 
   return (
     <>
@@ -53,7 +54,7 @@ export default async function ClientePage({ params }: PageProps<"/fiado/cliente/
                   <td className="n hidden text-stone-600 sm:table-cell">{brl(m.total_pago)}</td>
                   <td className={`n font-medium ${Number(m.saldo) > 0 ? corReceber : "text-emerald-700"}`}>{brl(m.saldo)}</td>
                   <td className="pl-2 text-right">
-                    {Number(m.saldo) > 0 && (
+                    {abertos.includes(m) && (
                       <BotaoAcao acao={quitarMes} campos={{ cliente_id: id, mes: m.mes_referencia, data: hoje }}
                         confirmar={`Quitar ${brl(m.saldo)} de ${nomeMes(m.mes_referencia)}?`}>Quitar</BotaoAcao>
                     )}

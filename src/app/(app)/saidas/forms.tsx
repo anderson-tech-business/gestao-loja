@@ -4,14 +4,14 @@ import { useState } from "react";
 
 import { Enviar, Formulario } from "@/components/formulario";
 import { Campo, inputCls } from "@/components/ui";
-import { num } from "@/lib/formato";
+import { lerValor, num } from "@/lib/formato";
 import { salvarBoleto, salvarGastoFixo } from "./actions";
 
 type Boleto = { id: number; descricao: string; valor: number; vencimento: string; pago: boolean };
 
 export type BoletoInicial = { descricao: string; valor: number | null; vencimento: string | null; linha: string | null };
 
-const centavosDe = (v: string) => Math.round((Number(v.replaceAll(".", "").replace(",", ".")) || 0) * 100);
+const centavosDe = (v: string) => Math.round((lerValor(v) ?? 0) * 100);
 
 /** dd/mm/aaaa digitado → aaaa-mm-dd (ou "" se inválida). */
 function isoDeBR(t: string): string {
@@ -41,7 +41,7 @@ function mascaraData(t: string) {
   return [n.slice(0, 2), n.slice(2, 4), n.slice(4)].filter(Boolean).join("/");
 }
 
-/** Campo de data digitável (dd/mm/aaaa) com botão de calendário opcional ao lado. */
+/** Campo de data digitável (dd/mm/aaaa) com calendário ao lado. Data incompleta vira "" e impede o envio. */
 function CampoData({ valor, aoMudar, rotulo, nome }: { valor: string; aoMudar: (iso: string, texto: string) => void; rotulo: string; nome?: string }) {
   const [texto, setTexto] = useState(brDeIso(valor));
   const [ultimo, setUltimo] = useState(valor);
@@ -49,8 +49,9 @@ function CampoData({ valor, aoMudar, rotulo, nome }: { valor: string; aoMudar: (
   const invalida = texto.length > 0 && !isoDeBR(texto);
   return (
     <div className="flex gap-1">
-      <input aria-label={rotulo} inputMode="numeric" placeholder="dd/mm/aaaa" maxLength={10} value={texto} aria-invalid={invalida}
-        onChange={(e) => { const t = mascaraData(e.target.value); setTexto(t); const iso = isoDeBR(t); if (iso) aoMudar(iso, t); }}
+      <input ref={(el) => el?.setCustomValidity(invalida ? "Digite a data completa: dia, mês e ano (dd/mm/aaaa)." : "")}
+        required aria-label={rotulo} inputMode="numeric" placeholder="dd/mm/aaaa" maxLength={10} value={texto} aria-invalid={invalida}
+        onChange={(e) => { const t = mascaraData(e.target.value); setTexto(t); aoMudar(isoDeBR(t), t); }}
         className={`${inputCls} ${invalida ? "border-red-500" : ""}`} />
       <input type="date" aria-label={`${rotulo} (calendário)`} value={valor} tabIndex={-1}
         onChange={(e) => e.target.value && aoMudar(e.target.value, brDeIso(e.target.value))}
@@ -61,13 +62,13 @@ function CampoData({ valor, aoMudar, rotulo, nome }: { valor: string; aoMudar: (
 }
 
 const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const diaSemana = (iso: string) => DIAS_SEMANA[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+const diaSemana = (iso: string) => iso && DIAS_SEMANA[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 
 export function FormBoleto({ boleto, hoje, inicial, aoSalvar }: { boleto?: Boleto; hoje: string; inicial?: BoletoInicial; aoSalvar?: () => void }) {
   const [total, setTotal] = useState(boleto ? num(boleto.valor) : inicial?.valor ? num(inicial.valor) : "");
   const [quantidade, setQuantidade] = useState(1);
   const [intervalo, setIntervalo] = useState<"mes" | "30" | "28">("mes");
-  const [primeira, setPrimeira] = useState(boleto?.vencimento ?? inicial?.vencimento ?? hoje);
+  const [primeira, setPrimeira] = useState(boleto?.vencimento ?? (inicial ? (inicial.vencimento ?? "") : hoje));
   // Datas e valores que a pessoa mudou à mão (o resto é calculado).
   const [datasMao, setDatasMao] = useState<Record<number, string>>({});
   const [valoresMao, setValoresMao] = useState<Record<number, string>>({});
@@ -82,6 +83,8 @@ export function FormBoleto({ boleto, hoje, inicial, aoSalvar }: { boleto?: Bolet
     if (i === 0) { datas.push(primeira); continue; }
     if (datasMao[i]) { ancora = datasMao[i]; passos = 0; datas.push(ancora); continue; }
     passos++;
+    // Sem 1ª data, ou com esta parcela ainda sendo digitada, fica em branco.
+    if (!ancora || datasMao[i] === "") { datas.push(""); continue; }
     datas.push(intervalo === "mes" ? somarMeses(ancora, passos) : somarDiasIso(ancora, passos * Number(intervalo)));
   }
   // Parcelas não editadas dividem o que sobra do total.
@@ -102,7 +105,8 @@ export function FormBoleto({ boleto, hoje, inicial, aoSalvar }: { boleto?: Bolet
   function refazer() { setDatasMao({}); setValoresMao({}); }
 
   return (
-    <Formulario acao={salvarBoleto} limparAoSalvar={!boleto && !inicial} aoSalvar={() => { refazer(); setQuantidade(1); aoSalvar?.(); }} className="sm:grid-cols-2">
+    <Formulario acao={salvarBoleto} limparAoSalvar={!boleto && !inicial} emAviso={Boolean(boleto)}
+      aoSalvar={() => { if (!boleto) { refazer(); setQuantidade(1); setIntervalo("mes"); setTotal(""); setPrimeira(hoje); } aoSalvar?.(); }} className="sm:grid-cols-2">
       <input type="hidden" name="id" value={boleto?.id ?? ""} />
       {inicial?.linha && <input type="hidden" name="linha_digitavel" value={inicial.linha} />}
       <Campo rotulo="Fornecedor ou descrição (ex.: ELETROLESTE)" className="sm:col-span-2">
@@ -125,6 +129,7 @@ export function FormBoleto({ boleto, hoje, inicial, aoSalvar }: { boleto?: Bolet
         </Campo>
         <Campo rotulo={quantidade > 1 ? "1º vencimento (dd/mm/aaaa)" : "Vencimento (dd/mm/aaaa)"}>
           <CampoData rotulo="Primeiro vencimento" valor={primeira} aoMudar={(iso) => setPrimeira(iso)} />
+          {inicial && !inicial.vencimento && <span className="text-sm font-medium text-amber-700">Não consegui ler o vencimento: confira no boleto e digite.</span>}
         </Campo>
         {quantidade > 1 && (
           <Campo rotulo="Próximas parcelas vencem">
@@ -145,7 +150,7 @@ export function FormBoleto({ boleto, hoje, inicial, aoSalvar }: { boleto?: Bolet
             </div>
             {datas.map((data, i) => (
               <div key={i} className="grid grid-cols-2 items-center gap-2 border-t border-stone-100 pt-2 sm:grid-cols-[6rem_1fr_1fr] sm:border-0 sm:pt-0">
-                <span className="col-span-2 font-medium sm:col-span-1">{i + 1}ª de {quantidade} <span className="text-sm font-normal text-stone-500">({diaSemana(data)})</span></span>
+                <span className="col-span-2 font-medium sm:col-span-1">{i + 1}ª de {quantidade} <span className="text-sm font-normal text-stone-500">{data && `(${diaSemana(data)})`}</span></span>
                 <CampoData rotulo={`Vencimento da parcela ${i + 1}`} nome="datas" valor={data}
                   aoMudar={(iso) => (i === 0 ? setPrimeira(iso) : setDatasMao((d) => ({ ...d, [i]: iso })))} />
                 <input name="valores" inputMode="decimal" required aria-label={`Valor da parcela ${i + 1}`} value={valores[i]}
@@ -167,9 +172,13 @@ export function FormBoleto({ boleto, hoje, inicial, aoSalvar }: { boleto?: Bolet
         {quantidade === 1 && <><input type="hidden" name="datas" value={datas[0]} /><input type="hidden" name="valores" value={total} /></>}
         <input type="hidden" name="soma_valores" value={somaCentavos} />
       </>}
-      <label className="flex min-h-11 items-center gap-2 sm:col-span-2">
-        <input type="checkbox" name="pago" defaultChecked={boleto?.pago} className="size-5" /> Já está pago
-      </label>
+      {quantidade > 1 ? (
+        <p className="text-sm text-stone-600 sm:col-span-2">Se alguma parcela já foi paga, marque “Pagar” nela depois de lançar.</p>
+      ) : (
+        <label className="flex min-h-11 items-center gap-2 sm:col-span-2">
+          <input type="checkbox" name="pago" defaultChecked={boleto?.pago} className="size-5" /> Já está pago
+        </label>
+      )}
       <Enviar>{boleto ? "Salvar boleto" : inicial ? "Confirmar e salvar" : quantidade > 1 ? `Lançar ${quantidade} parcelas` : "Lançar boleto"}</Enviar>
     </Formulario>
   );

@@ -2,7 +2,7 @@
 
 import { Enviar, Formulario } from "@/components/formulario";
 import { Campo, inputCls } from "@/components/ui";
-import { dec, num } from "@/lib/formato";
+import { custo, dec, num, qtd } from "@/lib/formato";
 import { criarProduto, renomearProduto, salvarAliquota, salvarCompra } from "./actions";
 
 type Categoria = { id: number; nome: string };
@@ -29,9 +29,9 @@ export function FormNovoProduto({ categorias, categoriaAtual, hoje }: { categori
 function CamposCompra({ hoje, compra, obrigatorio = true }: { hoje: string; compra?: Compra; obrigatorio?: boolean }) {
   return (
     <>
-      <Campo rotulo="Preço de compra (R$)"><input name="preco_compra" inputMode="decimal" defaultValue={compra ? num(compra.preco_compra) : ""} required={obrigatorio} className={inputCls} /></Campo>
+      <Campo rotulo="Preço de compra (R$)"><input name="preco_compra" inputMode="decimal" defaultValue={compra ? custo(compra.preco_compra) : ""} required={obrigatorio} className={inputCls} /></Campo>
       <Campo rotulo="Preço de venda (R$)"><input name="preco_venda" inputMode="decimal" defaultValue={compra ? num(compra.preco_venda) : ""} required={obrigatorio} className={inputCls} /></Campo>
-      <Campo rotulo="Quantidade"><input name="quantidade" inputMode="decimal" defaultValue={compra?.quantidade ?? ""} required={obrigatorio} className={inputCls} /></Campo>
+      <Campo rotulo="Quantidade"><input name="quantidade" inputMode="decimal" defaultValue={compra ? qtd(compra.quantidade) : ""} required={obrigatorio} className={inputCls} /></Campo>
       <Campo rotulo="Data da compra"><input name="data" type="date" defaultValue={compra?.data ?? hoje} required={obrigatorio} className={inputCls} /></Campo>
     </>
   );
@@ -57,7 +57,7 @@ export type Cadastro = {
 
 /** Código, unidade, fornecedor, estoque e observação (usado no novo produto e na edição). */
 function CamposCadastro({ p }: { p?: Cadastro }) {
-  const q = (n: number | null | undefined) => (n == null ? "" : dec(n));
+  const q = (n: number | null | undefined) => (n == null ? "" : qtd(n));
   return (
     <>
       <Campo rotulo="Código / referência"><input name="codigo" defaultValue={p?.codigo ?? ""} maxLength={40} className={inputCls} /></Campo>

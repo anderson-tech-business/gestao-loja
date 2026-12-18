@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Avisos } from "@/components/avisos";
 import { Navegacao } from "@/components/navegacao";
 import { boletosUrgentes } from "@/lib/consultas";
 import { MODULOS, meuPerfil, pode } from "@/lib/permissoes";
@@ -67,6 +68,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <span className="hidden sm:inline">Assistente</span>
         </Link>
       )}
+      <Avisos />
       <Navegacao variante="rodape" liberados={liberados} />
     </div>
   );

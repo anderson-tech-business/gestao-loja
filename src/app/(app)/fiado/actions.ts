@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { erroBanco, falha, sucesso, validar, zData, zId, zTexto, zValor, type Estado } from "@/lib/acao";
+import { NADA_GRAVADO, erroBanco, falha, sucesso, validar, zData, zId, zTexto, zValor, type Estado } from "@/lib/acao";
+import { dividirQuitacao } from "@/lib/calculos";
 import { normalizar } from "@/lib/normalizar";
 import { exigirModulo } from "@/lib/permissoes";
 import type { exigirUsuario } from "@/lib/supabase/server";
@@ -48,10 +49,11 @@ export async function editarFiado(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(schemaFiado.omit({ cliente: true }).extend({ id: zId }), fd);
   if ("erro" in v) return falha(v.erro);
   const { sb } = await exigirModulo("fiado", "editar");
-  const { error } = await sb.from("fiados").update({
+  const { data, error } = await sb.from("fiados").update({
     valor: v.dados.valor, produtos: v.dados.produtos || null, data: v.dados.data, mes_referencia: mesRef(v.dados.data),
-  }).eq("id", v.dados.id);
+  }).eq("id", v.dados.id).select("id");
   if (error) return falha(erroBanco(error));
+  if (!data?.length) return falha(NADA_GRAVADO);
   atualizar();
   return sucesso("Lançamento atualizado.");
 }
@@ -60,8 +62,9 @@ export async function excluirFiado(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ id: zId }), fd);
   if ("erro" in v) return falha(v.erro);
   const { sb } = await exigirModulo("fiado", "editar");
-  const { error } = await sb.from("fiados").delete().eq("id", v.dados.id);
+  const { data, error } = await sb.from("fiados").delete().eq("id", v.dados.id).select("id");
   if (error) return falha(erroBanco(error));
+  if (!data?.length) return falha(NADA_GRAVADO);
   atualizar();
   return sucesso("Lançamento excluído.");
 }
@@ -103,15 +106,16 @@ export async function quitarMes(_: Estado, fd: FormData): Promise<Estado> {
   return sucesso(`Mês quitado (${brl(saldo)}).`);
 }
 
-/** Quita todos os meses em aberto do cliente (um pagamento por mês, para manter o histórico por mês). */
+/** Quita o total devido (um pagamento por mês, para manter o histórico); crédito de um mês abate os outros. */
 export async function quitarTudo(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ cliente_id: zId, data: zData }), fd);
   if ("erro" in v) return falha(v.erro);
   const { sb } = await exigirModulo("fiado", "editar");
-  const { data: meses } = await sb.from("v_fiado_cliente_mes").select("mes_referencia, saldo")
-    .eq("cliente_id", v.dados.cliente_id).gt("saldo", 0);
-  const linhas = (meses ?? []).map((m) => ({
-    cliente_id: v.dados.cliente_id, mes_referencia: m.mes_referencia, valor: Number(m.saldo),
+  const { data: meses, error: erroLeitura } = await sb.from("v_fiado_cliente_mes").select("mes_referencia, saldo")
+    .eq("cliente_id", v.dados.cliente_id);
+  if (erroLeitura) return falha(erroBanco(erroLeitura));
+  const linhas = dividirQuitacao(meses ?? []).map((m) => ({
+    cliente_id: v.dados.cliente_id, mes_referencia: m.mes_referencia, valor: m.valor,
     data: v.dados.data, observacao: "Quitação total",
   }));
   if (linhas.length === 0) return falha("Não há saldo a quitar.");
@@ -126,8 +130,9 @@ export async function excluirPagamento(_: Estado, fd: FormData): Promise<Estado>
   const v = validar(z.object({ id: zId }), fd);
   if ("erro" in v) return falha(v.erro);
   const { sb } = await exigirModulo("fiado", "editar");
-  const { error } = await sb.from("fiado_pagamentos").delete().eq("id", v.dados.id);
+  const { data, error } = await sb.from("fiado_pagamentos").delete().eq("id", v.dados.id).select("id");
   if (error) return falha(erroBanco(error));
+  if (!data?.length) return falha(NADA_GRAVADO);
   atualizar();
   return sucesso("Pagamento excluído.");
 }

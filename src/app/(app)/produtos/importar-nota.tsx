@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { brl, lerValor, num } from "@/lib/formato";
+import { brl, custo, lerValor, num } from "@/lib/formato";
 import { acharChave, diferencaTotal, infoDaChave, lerXmlNota, type DadosNota } from "@/lib/nota";
 import { arquivoParaCanvas, comprimirImagem, lerCodigos, pdfParaCanvas, textoDoPdf } from "@/lib/leitura/navegador";
 import { Campo, cn, inputCls } from "@/components/ui";
@@ -24,7 +24,7 @@ let seq = 0;
 function linhaDe(i: DadosNota["itens"][number]): Linha {
   return {
     chave: ++seq, descricao: i.descricao, quantidade: qtdTxt(i.quantidade), unidade: i.unidade || "UN",
-    valor_unitario: num(i.valor_unitario), valor_total: num(i.valor_total),
+    valor_unitario: custo(i.valor_unitario), valor_total: num(i.valor_total),
     produto: null, fonteSugestao: null, novo: false, novo_nome: i.descricao, categoria_id: "", preco_venda: "",
   };
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Abrir, Cartao, Kpi, Kpis, Titulo, Vazio, inputCls } from "@/components/ui";
-import { brl, dataBR, dec, hojeISO, num, plural, texto } from "@/lib/formato";
+import { brl, custo, dataBR, dec, hojeISO, num, plural, texto } from "@/lib/formato";
 import { padraoBusca } from "@/lib/normalizar";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { FormAliquota, FormNovoProduto } from "./forms";
@@ -112,7 +112,7 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
                   </span>
                   {p.data ? (
                     <span className="flex gap-3 text-xs tabular-nums sm:text-right">
-                      <span>compra <b>{num(p.preco_compra)}</b></span>
+                      <span>compra <b>{custo(p.preco_compra)}</b></span>
                       <span>venda <b>{num(p.preco_venda)}</b></span>
                       <span className={Number(p.lucro_liquido_unit) < 0 ? "text-red-700" : "text-emerald-700"}>lucro <b>{num(p.lucro_liquido_unit)}</b> ({dec(p.margem_pct)}%)</span>
                     </span>

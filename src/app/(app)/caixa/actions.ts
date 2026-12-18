@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { erroBanco, falha, sucesso, validar, zData, zValorOuZero, type Estado } from "@/lib/acao";
+import { NADA_GRAVADO, erroBanco, falha, sucesso, validar, zData, zValorOuZero, type Estado } from "@/lib/acao";
 import { exigirModulo, pode } from "@/lib/permissoes";
 import { dataBR } from "@/lib/formato";
 
@@ -36,8 +36,9 @@ export async function excluirDia(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ data: zData }), fd);
   if ("erro" in v) return falha(v.erro);
   const { sb } = await exigirModulo("caixa", "editar");
-  const { error } = await sb.from("caixa_dias").delete().eq("data", v.dados.data);
+  const { data, error } = await sb.from("caixa_dias").delete().eq("data", v.dados.data).select("id");
   if (error) return falha(erroBanco(error));
+  if (!data?.length) return falha(NADA_GRAVADO);
   revalidatePath("/caixa", "layout");
   redirect(`/caixa?mes=${v.dados.data.slice(0, 7)}`);
 }
