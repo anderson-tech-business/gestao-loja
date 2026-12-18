@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { erroBanco, falha, sucesso, validar, zData, zId, zTexto, zValor, type Estado } from "@/lib/acao";
 import { exigirModulo } from "@/lib/permissoes";
-import { brl, hojeISO, limitesMes, plural } from "@/lib/formato";
+import { brl, dataBR, hojeISO, limitesMes, plural } from "@/lib/formato";
 
 const atualizar = () => { revalidatePath("/saidas", "layout"); revalidatePath("/", "layout"); };
 
@@ -17,7 +17,17 @@ const schemaBoleto = z.object({
   quantidade: z.coerce.number().int().min(1).max(24).optional(),
   datas: z.array(z.string()).optional(),
   valores: z.array(z.string()).optional(),
+  linha_digitavel: z.string().regex(/^\d{44,48}$/).optional().or(z.literal("").transform(() => undefined)),
 });
+
+/** Boleto já lançado com esta linha digitável (para avisar antes de gravar). */
+async function boletoComLinha(sb: Awaited<ReturnType<typeof exigirModulo>>["sb"], linha: string) {
+  const { data } = await sb.from("boletos").select("descricao, valor, vencimento").eq("linha_digitavel", linha).maybeSingle();
+  return data as { descricao: string; valor: number; vencimento: string } | null;
+}
+
+const msgDuplicado = (b: { descricao: string; valor: number; vencimento: string }) =>
+  `Este boleto já foi lançado: ${b.descricao}, ${brl(Number(b.valor))}, vence ${dataBR(b.vencimento)}.`;
 
 export async function salvarBoleto(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(schemaBoleto, fd);
@@ -39,10 +49,17 @@ export async function salvarBoleto(_: Estado, fd: FormData): Promise<Estado> {
     if (valores.length !== n || valores.some((x) => !Number.isFinite(x) || x <= 0)) return falha("Informe um valor válido para cada parcela.");
     const centavos = valores.map((x) => Math.round(x * 100));
     if (centavos.reduce((a, b) => a + b, 0) !== Math.round(v.dados.valor * 100)) return falha("A soma das parcelas deve ser igual ao valor total.");
+    const linhaDig = v.dados.linha_digitavel ?? null;
+    if (linhaDig) {
+      const existe = await boletoComLinha(sb, linhaDig);
+      if (existe) return falha(msgDuplicado(existe));
+    }
     const grupoId = n > 1 ? crypto.randomUUID() : null;
-    const linhas = datas.map((vencimento, i) => ({ descricao: `${descricao} · Parcela ${i + 1}/${n}`, valor: centavos[i] / 100, vencimento, pago: false, pago_em: null, grupo_id: grupoId, parcela_numero: i + 1, parcelas_total: n }));
+    const linhas = datas.map((vencimento, i) => ({ descricao: `${descricao} · Parcela ${i + 1}/${n}`, valor: centavos[i] / 100, vencimento, pago: false, pago_em: null, grupo_id: grupoId, parcela_numero: i + 1, parcelas_total: n,
+      // A linha digitável lida fica na 1ª parcela (é o boleto que estava em mãos).
+      linha_digitavel: i === 0 ? linhaDig : null }));
     const { error } = await sb.from("boletos").insert(linhas);
-    if (error) return falha(erroBanco(error));
+    if (error) return falha(error.code === "23505" && linhaDig ? "Este boleto já foi lançado." : erroBanco(error));
     atualizar();
     return sucesso(`${plural(n, "boleto inserido", "boletos inseridos")} (${brl(v.dados.valor)} no total).`);
   }
@@ -128,4 +145,55 @@ export async function salvarFixoMes(_: Estado, fd: FormData): Promise<Estado> {
   if (error) return falha(erroBanco(error));
   atualizar();
   return sucesso("Atualizado.");
+}
+
+// ---------------------------------------------------------------- importar boleto
+
+/** Avisa na tela de conferência se a linha digitável já está lançada. */
+export async function verificarBoletoLancado(linha: string): Promise<string | null> {
+  if (!/^\d{44,48}$/.test(linha)) return null;
+  const { sb } = await exigirModulo("saidas", "editar");
+  const existe = await boletoComLinha(sb, linha);
+  return existe ? msgDuplicado(existe) : null;
+}
+
+const TIPOS_ARQUIVO = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const MAX_ARQUIVO = 4 * 1024 * 1024;
+
+const schemaIaBoleto = z.object({
+  beneficiario: z.string().nullable().describe("Nome do beneficiário (quem recebe o pagamento)"),
+  valor: z.number().nullable().describe("Valor do documento em reais, número com ponto decimal"),
+  vencimento: z.string().nullable().describe("Data de vencimento no formato AAAA-MM-DD"),
+  linha_digitavel: z.string().nullable().describe("Linha digitável completa, só os números"),
+});
+
+export type LeituraIa = { ok: true; descricao: string; valor: number | null; vencimento: string | null; linha: string | null; fonte: string } | { ok: false; erro: string };
+
+/** Último recurso quando não deu para ler o código: pede à IA e confere o que vier. */
+export async function lerBoletoComIa(fd: FormData): Promise<LeituraIa> {
+  await exigirModulo("saidas", "editar");
+  const arquivo = fd.get("arquivo");
+  if (!(arquivo instanceof File) || !TIPOS_ARQUIVO.includes(arquivo.type)) return { ok: false, erro: "Envie uma foto (JPG/PNG) ou um PDF." };
+  if (arquivo.size > MAX_ARQUIVO) return { ok: false, erro: "Arquivo grande demais (máximo 4 MB)." };
+  const { lerDocumento, IaIndisponivel } = await import("@/lib/ia");
+  const { lerBoleto } = await import("@/lib/boleto");
+  try {
+    const base64 = Buffer.from(await arquivo.arrayBuffer()).toString("base64");
+    const r = await lerDocumento({ base64, mime: arquivo.type }, schemaIaBoleto,
+      "Este arquivo é um boleto bancário brasileiro. Extraia beneficiário, valor, vencimento e a linha digitável. Use null no que não conseguir ler; não invente.");
+    // Se a IA trouxe uma linha digitável válida, valor e vencimento saem dela (mais confiável).
+    const conferida = r.dados.linha_digitavel ? lerBoleto(r.dados.linha_digitavel, hojeISO()) : null;
+    const dataOk = (d: string | null) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) ? d : null);
+    return {
+      ok: true,
+      descricao: (r.dados.beneficiario ?? "").trim().slice(0, 200),
+      valor: conferida?.valor ?? (r.dados.valor && r.dados.valor > 0 ? Math.round(r.dados.valor * 100) / 100 : null),
+      vencimento: conferida?.vencimento ?? dataOk(r.dados.vencimento),
+      linha: conferida?.linha ?? null,
+      fonte: `IA (${r.provedor})${conferida ? " + linha digitável conferida" : ""}`,
+    };
+  } catch (e) {
+    if (e instanceof IaIndisponivel) return { ok: false, erro: "Não consegui ler o boleto automaticamente agora. Preencha à mão ou digite a linha digitável." };
+    return { ok: false, erro: "Não consegui ler este arquivo. Preencha à mão." };
+  }
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Formulario, Enviar, BotaoAcao } from "@/components/formulario";
 import { Abrir, Campo, Cartao, Titulo, inputCls } from "@/components/ui";
 import { dataBR } from "@/lib/formato";
@@ -16,7 +17,10 @@ export default async function PerfilPage() {
 
   return (
     <>
-      <Titulo>Perfil</Titulo>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Titulo>Perfil</Titulo>
+        {perfil.admin && <Link href="/configuracoes" className="min-h-10 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:bg-stone-50">Configurações e uso de IA ›</Link>}
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Cartao titulo="Meus dados">
           <p className="mb-3 text-sm text-stone-600">{perfil.email} · {perfil.admin ? "Administradora" : "Usuário"}</p>

@@ -5,6 +5,7 @@ import { brl, dataBR, dataParam, hojeISO, limitesMes, mesParam, nomeMes, plural,
 import { padraoBusca } from "@/lib/normalizar";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { FormBoleto } from "./forms";
+import { ImportarBoleto } from "./importar-boleto";
 import { ListaBoletos, type BoletoLinha } from "./lista-boletos";
 import { GastosFixos } from "./gastos-fixos";
 
@@ -91,7 +92,8 @@ export default async function SaidasPage({ searchParams }: PageProps<"/saidas">)
         )}
       </Cartao>
 
-      <Abrir rotulo="+ Inserir boleto"><FormBoleto hoje={hoje} /></Abrir>
+      <Abrir rotulo="+ Importar boleto (foto ou PDF)"><ImportarBoleto hoje={hoje} /></Abrir>
+      <Abrir rotulo="+ Inserir boleto à mão"><FormBoleto hoje={hoje} /></Abrir>
 
       <Cartao titulo="Buscar boleto (todos os meses)">
         <form action="/saidas" className="flex gap-2">

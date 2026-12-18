@@ -60,6 +60,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="faixa-obra" aria-hidden />
       </header>
       <main className="grid min-w-0 gap-4 p-4 lg:gap-6 lg:px-8 lg:py-6 [&>*]:min-w-0">{children}</main>
+      {pode(perfil, "analises") && (
+        <Link href="/assistente" aria-label="Abrir o assistente de gestão"
+          className="fixed bottom-24 right-4 z-20 flex min-h-14 items-center gap-2 rounded-full bg-marca-700 px-5 font-semibold text-white shadow-lg hover:bg-marca-800 sm:bottom-6 sm:right-6">
+          <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.8}><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>
+          <span className="hidden sm:inline">Assistente</span>
+        </Link>
+      )}
       <Navegacao variante="rodape" liberados={liberados} />
     </div>
   );

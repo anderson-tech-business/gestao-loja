@@ -56,3 +56,13 @@ td.n, th.n {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* Respostas do assistente (markdown) */
+.md-resposta { display: grid; gap: 0.6rem; line-height: 1.6; }
+.md-resposta ul { list-style: disc; padding-left: 1.25rem; }
+.md-resposta ol { list-style: decimal; padding-left: 1.25rem; }
+.md-resposta strong { font-weight: 700; }
+.md-resposta h1, .md-resposta h2, .md-resposta h3 { font-weight: 700; }
+.md-resposta table { border-collapse: collapse; font-size: 0.95rem; display: block; overflow-x: auto; }
+.md-resposta th, .md-resposta td { border: 1px solid var(--color-stone-300); padding: 0.25rem 0.6rem; text-align: left; }
+.md-resposta code { background: var(--color-stone-200); border-radius: 0.25rem; padding: 0 0.25rem; }

@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // renderizadas por requisição; Cache Components fica desligado (ver docs/architecture.md).
   cacheComponents: false,
   poweredByHeader: false,
+  // Importação de boleto/nota: fotos já chegam comprimidas; PDFs até 4 MB (limite da Vercel é 4,5 MB).
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   // Cabeçalhos de segurança em todas as rotas.
   async headers() {
     return [{

@@ -9,10 +9,12 @@ import { salvarBoleto, salvarGastoFixo } from "./actions";
 
 type Boleto = { id: number; descricao: string; valor: number; vencimento: string; pago: boolean };
 
-export function FormBoleto({ boleto, hoje }: { boleto?: Boleto; hoje: string }) {
-  const [total, setTotal] = useState(boleto ? num(boleto.valor) : "");
+export type BoletoInicial = { descricao: string; valor: number | null; vencimento: string | null; linha: string | null };
+
+export function FormBoleto({ boleto, hoje, inicial, aoSalvar }: { boleto?: Boleto; hoje: string; inicial?: BoletoInicial; aoSalvar?: () => void }) {
+  const [total, setTotal] = useState(boleto ? num(boleto.valor) : inicial?.valor ? num(inicial.valor) : "");
   const [quantidade, setQuantidade] = useState(1);
-  const [datas, setDatas] = useState([boleto?.vencimento ?? hoje]);
+  const [datas, setDatas] = useState([boleto?.vencimento ?? inicial?.vencimento ?? hoje]);
   const [valores, setValores] = useState([boleto ? num(boleto.valor) : ""]);
   const totalCentavos = Math.round((Number(total.replaceAll(".", "").replace(",", ".")) || 0) * 100);
   const valoresCentavos = valores.map((v) => Math.round((Number(v.replaceAll(".", "").replace(",", ".")) || 0) * 100));
@@ -26,10 +28,11 @@ export function FormBoleto({ boleto, hoje }: { boleto?: Boleto; hoje: string }) 
   const base = Math.floor(totalCentavos / quantidade);
   const linhasValores = Array.from({ length: quantidade }, (_, i) => valores[i] ?? num((i === quantidade - 1 ? totalCentavos - base * (quantidade - 1) : base) / 100));
   return (
-    <Formulario acao={salvarBoleto} limparAoSalvar={!boleto} className="sm:grid-cols-2">
+    <Formulario acao={salvarBoleto} limparAoSalvar={!boleto && !inicial} aoSalvar={aoSalvar} className="sm:grid-cols-2">
       <input type="hidden" name="id" value={boleto?.id ?? ""} />
+      {inicial?.linha && <input type="hidden" name="linha_digitavel" value={inicial.linha} />}
       <Campo rotulo="Descrição / fornecedor (ex.: ELETROLESTE 4X1)" className="sm:col-span-2">
-        <input name="descricao" defaultValue={boleto?.descricao} required className={inputCls} />
+        <input name="descricao" defaultValue={boleto?.descricao ?? inicial?.descricao} required autoFocus={Boolean(inicial && !inicial.descricao)} className={inputCls} />
       </Campo>
       <Campo rotulo={boleto ? "Valor (R$)" : "Valor total (R$)"}>
         <input name="valor" inputMode="decimal" placeholder="0,00" value={total} onChange={(e) => setTotal(e.target.value)} required className={inputCls} />
@@ -49,7 +52,7 @@ export function FormBoleto({ boleto, hoje }: { boleto?: Boleto; hoje: string }) 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="pago" defaultChecked={boleto?.pago} className="size-4" /> Já está pago
       </label>
-      <Enviar>{boleto ? "Salvar boleto" : "Inserir boleto"}</Enviar>
+      <Enviar>{boleto ? "Salvar boleto" : inicial ? "Confirmar e salvar" : "Inserir boleto"}</Enviar>
     </Formulario>
   );
 }

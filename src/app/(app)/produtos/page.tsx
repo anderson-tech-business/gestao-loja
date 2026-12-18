@@ -4,6 +4,8 @@ import { brl, dataBR, dec, hojeISO, num, plural, texto } from "@/lib/formato";
 import { padraoBusca } from "@/lib/normalizar";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { FormAliquota, FormNovoProduto } from "./forms";
+import { ImportarNota } from "./importar-nota";
+import { meuPerfil, pode } from "@/lib/permissoes";
 
 const LIMITE = 150;
 
@@ -30,6 +32,8 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
   if (q) consulta = consulta.ilike("nome_normalizado", padraoBusca(q));
   if (cat) consulta = consulta.eq("categoria_id", cat);
 
+  const perfil = await meuPerfil();
+  const podeEditar = pode(perfil, "produtos", "editar");
   const [{ data: produtos, count }, { data: categorias }, somatoria, { data: cfg }] = await Promise.all([
     consulta,
     sb.from("categorias").select("id, nome").order("nome"),
@@ -87,6 +91,11 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
         </Cartao>
       )}
 
+      {podeEditar && (
+        <Abrir rotulo="+ Importar nota de compra (foto, PDF ou XML)">
+          <ImportarNota categorias={categorias ?? []} podeBoleto={pode(perfil, "saidas", "editar")} hoje={hojeISO()} />
+        </Abrir>
+      )}
       <Abrir rotulo="+ Novo produto"><FormNovoProduto categorias={categorias ?? []} categoriaAtual={cat || undefined} hoje={hojeISO()} /></Abrir>
 
       <Cartao titulo={`${plural(count ?? 0, "produto")}${(count ?? 0) > LIMITE ? ` — mostrando ${LIMITE}, refine a busca` : ""}`}>
