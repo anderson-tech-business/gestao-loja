@@ -15,8 +15,8 @@ const schemaBoleto = z.object({
   vencimento: zData,
   pago: z.string().optional(),
   quantidade: z.coerce.number().int().min(1).max(24).optional(),
-  datas: z.array(z.string()).optional(),
-  valores: z.array(z.string()).optional(),
+  datas: z.unknown().optional(), // lidos com fd.getAll (um por parcela)
+  valores: z.unknown().optional(),
   linha_digitavel: z.string().regex(/^\d{44,48}$/).optional().or(z.literal("").transform(() => undefined)),
 });
 
@@ -43,8 +43,10 @@ export async function salvarBoleto(_: Estado, fd: FormData): Promise<Estado> {
   const descricao = v.dados.descricao.replace(/\s+/g, " ");
   if (!v.dados.id) {
     const n = v.dados.quantidade ?? 1;
-    const datas = v.dados.datas ?? [v.dados.vencimento];
-    const valores = (v.dados.valores ?? [String(v.dados.valor)]).map((s) => Number(s.replaceAll(".", "").replace(",", ".")));
+    const lidasDatas = fd.getAll("datas").map(String);
+    const lidosValores = fd.getAll("valores").map(String);
+    const datas = lidasDatas.length ? lidasDatas : [v.dados.vencimento];
+    const valores = (lidosValores.length ? lidosValores : [String(v.dados.valor)]).map((s) => Number(s.replaceAll(".", "").replace(",", ".")));
     if (datas.length !== n || datas.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)))) return falha("Informe uma data válida para cada parcela.");
     if (valores.length !== n || valores.some((x) => !Number.isFinite(x) || x <= 0)) return falha("Informe um valor válido para cada parcela.");
     const centavos = valores.map((x) => Math.round(x * 100));

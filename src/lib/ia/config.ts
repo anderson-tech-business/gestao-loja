@@ -7,7 +7,7 @@ type Def = { chave: string; base: string; visao: string; chat: string; nome: str
 /** Modelos padrão; podem ser trocados por AI_MODELO_VISAO_<P> / AI_MODELO_CHAT_<P> (os grátis mudam muito). */
 export const PROVEDORES: Record<ProvedorId, Def> = {
   gemini: { nome: "Google Gemini", chave: "GEMINI_API_KEY", base: "https://generativelanguage.googleapis.com/v1beta", visao: "gemini-flash-latest", chat: "gemini-flash-lite-latest" },
-  groq: { nome: "Groq", chave: "GROQ_API_KEY", base: "https://api.groq.com/openai/v1", visao: "qwen/qwen3.6-27b", chat: "openai/gpt-oss-120b" },
+  groq: { nome: "Groq", chave: "GROQ_API_KEY", base: "https://api.groq.com/openai/v1", visao: "qwen/qwen3.8-27b", chat: "openai/gpt-oss-120b" },
   zai: { nome: "Z.ai", chave: "ZAI_API_KEY", base: "https://api.z.ai/api/paas/v4", visao: "glm-4.6v-flash", chat: "glm-4.7-flash" },
   openrouter: { nome: "OpenRouter", chave: "OPENROUTER_API_KEY", base: "https://openrouter.ai/api/v1", visao: "", chat: "" },
 };
