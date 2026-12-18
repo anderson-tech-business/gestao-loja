@@ -14,6 +14,9 @@ const schemaBoleto = z.object({
   valor: zValor({ min: 0.01 }),
   vencimento: zData,
   pago: z.string().optional(),
+  quantidade: z.coerce.number().int().min(1).max(24).optional(),
+  datas: z.array(z.string()).optional(),
+  valores: z.array(z.string()).optional(),
 });
 
 export async function salvarBoleto(_: Estado, fd: FormData): Promise<Estado> {
@@ -27,10 +30,24 @@ export async function salvarBoleto(_: Estado, fd: FormData): Promise<Estado> {
     const { data: atual } = await sb.from("boletos").select("pago, pago_em").eq("id", v.dados.id).maybeSingle();
     if (atual?.pago && atual.pago_em) pagoEm = atual.pago_em;
   }
-  const linha = { descricao: v.dados.descricao.replace(/\s+/g, " "), valor: v.dados.valor, vencimento: v.dados.vencimento, pago, pago_em: pagoEm };
-  const { error } = v.dados.id
-    ? await sb.from("boletos").update(linha).eq("id", v.dados.id)
-    : await sb.from("boletos").insert(linha);
+  const descricao = v.dados.descricao.replace(/\s+/g, " ");
+  if (!v.dados.id) {
+    const n = v.dados.quantidade ?? 1;
+    const datas = v.dados.datas ?? [v.dados.vencimento];
+    const valores = (v.dados.valores ?? [String(v.dados.valor)]).map((s) => Number(s.replaceAll(".", "").replace(",", ".")));
+    if (datas.length !== n || datas.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)))) return falha("Informe uma data válida para cada parcela.");
+    if (valores.length !== n || valores.some((x) => !Number.isFinite(x) || x <= 0)) return falha("Informe um valor válido para cada parcela.");
+    const centavos = valores.map((x) => Math.round(x * 100));
+    if (centavos.reduce((a, b) => a + b, 0) !== Math.round(v.dados.valor * 100)) return falha("A soma das parcelas deve ser igual ao valor total.");
+    const grupoId = n > 1 ? crypto.randomUUID() : null;
+    const linhas = datas.map((vencimento, i) => ({ descricao: `${descricao} · Parcela ${i + 1}/${n}`, valor: centavos[i] / 100, vencimento, pago: false, pago_em: null, grupo_id: grupoId, parcela_numero: i + 1, parcelas_total: n }));
+    const { error } = await sb.from("boletos").insert(linhas);
+    if (error) return falha(erroBanco(error));
+    atualizar();
+    return sucesso(`${plural(n, "boleto inserido", "boletos inseridos")} (${brl(v.dados.valor)} no total).`);
+  }
+  const linha = { descricao, valor: v.dados.valor, vencimento: v.dados.vencimento, pago, pago_em: pagoEm };
+  const { error } = await sb.from("boletos").update(linha).eq("id", v.dados.id);
   if (error) return falha(erroBanco(error));
   atualizar();
   return sucesso(v.dados.id ? "Boleto atualizado." : `Boleto de ${brl(v.dados.valor)} inserido.`);

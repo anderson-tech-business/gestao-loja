@@ -4,25 +4,24 @@ import { brl, dataBR, hojeISO } from "@/lib/formato";
 import { alternarPagoBoleto, excluirBoleto } from "./actions";
 import { FormBoleto } from "./forms";
 
-export type BoletoLinha = { id: number; descricao: string; valor: number; vencimento: string; pago: boolean; observacao: string | null };
+export type BoletoLinha = { id: number; descricao: string; valor: number; vencimento: string; pago: boolean; observacao: string | null; parcela_numero?: number; parcelas_total?: number };
 
 export function ListaBoletos({ boletos, compacta }: { boletos: BoletoLinha[]; compacta?: boolean }) {
   const hoje = hojeISO();
   return (
     <ul className="divide-y divide-stone-100">
       {boletos.map((b) => {
-        const p = parcela(b.descricao);
+        const p = b.parcela_numero && b.parcelas_total ? { parcela: b.parcela_numero, total: b.parcelas_total } : parcela(b.descricao);
         const vencido = !b.pago && b.vencimento < hoje;
         return (
           <li key={b.id} className={`py-2 text-sm ${b.pago ? "text-stone-600" : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-medium">
-                  {b.descricao}
-                  {p && <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 text-xs font-normal text-stone-600">parcela {p.parcela}/{p.total}</span>}
+                  {b.descricao.replace(/\s*· Parcela \d+\/\d+$/, "")}
                 </p>
                 <p className="text-xs text-stone-600">
-                  vence {dataBR(b.vencimento)}
+                  {p && <><strong className="mr-2">Parcela {p.parcela}/{p.total}</strong>· </>}vence {dataBR(b.vencimento)}
                   {b.pago ? <span className="text-emerald-700"> · pago</span> : vencido ? <span className="text-red-700"> · vencido</span> : null}
                   {b.observacao && <> · {b.observacao}</>}
                 </p>

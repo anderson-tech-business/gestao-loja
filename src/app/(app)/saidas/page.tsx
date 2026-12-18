@@ -8,7 +8,7 @@ import { FormBoleto } from "./forms";
 import { ListaBoletos, type BoletoLinha } from "./lista-boletos";
 import { GastosFixos } from "./gastos-fixos";
 
-const COLS = "id, descricao, valor, vencimento, pago, observacao";
+const COLS = "id, descricao, valor, vencimento, pago, observacao, parcela_numero, parcelas_total";
 
 export default async function SaidasPage({ searchParams }: PageProps<"/saidas">) {
   const sp = await searchParams;
