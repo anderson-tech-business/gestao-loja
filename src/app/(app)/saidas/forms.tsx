@@ -74,9 +74,15 @@ export function FormBoleto({ boleto, hoje, inicial, aoSalvar }: { boleto?: Bolet
   const [vencimentoEdicao, setVencimentoEdicao] = useState(boleto?.vencimento ?? hoje);
 
   const totalCentavos = centavosDe(total);
+  // Cada parcela automática conta a partir da última data fixa (1ª ou uma mudada à mão),
+  // assim 31/01 → 28/02 → 31/03 (o dia 31 não "encolhe").
   const datas: string[] = [];
+  let ancora = primeira, passos = 0;
   for (let i = 0; i < quantidade; i++) {
-    datas.push(i === 0 ? primeira : datasMao[i] ?? (intervalo === "mes" ? somarMeses(datas[i - 1], 1) : somarDiasIso(datas[i - 1], Number(intervalo))));
+    if (i === 0) { datas.push(primeira); continue; }
+    if (datasMao[i]) { ancora = datasMao[i]; passos = 0; datas.push(ancora); continue; }
+    passos++;
+    datas.push(intervalo === "mes" ? somarMeses(ancora, passos) : somarDiasIso(ancora, passos * Number(intervalo)));
   }
   // Parcelas não editadas dividem o que sobra do total.
   const fixos = Object.entries(valoresMao).filter(([i]) => Number(i) < quantidade);
