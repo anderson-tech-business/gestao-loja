@@ -1,5 +1,5 @@
 // Regras de negócio puras (testadas em calculos.test.ts).
-import { diasEntre, somarDias } from "./formato";
+import { diasEntre, limitesMes, somarDias } from "./formato";
 
 export const ALIQUOTA_PADRAO = 0.08;
 
@@ -161,6 +161,110 @@ export function dividirQuitacao(meses: { mes_referencia: string; saldo: number |
   }).filter((m) => m.valor > 0);
 }
 
+/** Quanto o cliente deve de verdade (soma de todos os meses, crédito incluído). */
+export function totalDevido(meses: { saldo: number | string }[]): number {
+  return Math.max(0, meses.reduce((a, m) => a + Math.round(Number(m.saldo) * 100), 0) / 100);
+}
+
+/** Valor para quitar um mês: o saldo dele, nunca mais do que o cliente deve no total (há crédito em outro mês). */
+export function quitacaoDoMes(meses: { mes_referencia: string; saldo: number | string }[], mes: string): number {
+  const saldo = Number(meses.find((m) => m.mes_referencia === mes)?.saldo ?? 0);
+  return r2(Math.max(0, Math.min(saldo, totalDevido(meses))));
+}
+
+/** Reparte um valor recebido pelos meses em aberto, do mais antigo ao mais novo. `sobra` = o que passou da dívida. */
+export function distribuirPagamento(meses: { mes_referencia: string; saldo: number | string }[], valor: number) {
+  let resta = Math.round(valor * 100);
+  const partes: { mes_referencia: string; valor: number }[] = [];
+  for (const m of dividirQuitacao(meses)) {
+    const parte = Math.min(resta, Math.round(m.valor * 100));
+    if (parte <= 0) break;
+    partes.push({ mes_referencia: m.mes_referencia, valor: parte / 100 });
+    resta -= parte;
+  }
+  return { partes, sobra: resta / 100 };
+}
+
+// ---------------------------------------------------------------- vendas
+export type ItemVenda = { quantidade: number; preco: number };
+
+/** Total do item igual ao do banco: conta em inteiros (milésimos × centavos), porque 1,5 × 10,35 em ponto flutuante perde 1 centavo. */
+export const totalItem = (i: ItemVenda) => Math.round((Math.round(i.quantidade * 1000) * Math.round(i.preco * 100)) / 1000) / 100;
+
+export function totaisVenda(itens: ItemVenda[], desconto: number) {
+  const subtotal = soma(itens, totalItem);
+  return { subtotal, total: r2(subtotal - desconto) };
+}
+
+/** O que falta pagar (negativo = passou do total). */
+export function faltaPagar(total: number, pagamentos: number[]): number {
+  return r2(total - soma(pagamentos, (p) => p));
+}
+
+// ---------------------------------------------------------------- estoque
+export type ProdutoEstoque = { contado: number | null; ultimaQuantidade: number | null; custo: number | null };
+
+/** Estoque a preço de custo: quantidade contada × último custo; sem contagem, estima pela última compra. */
+export function valorEstoque(produtos: ProdutoEstoque[]) {
+  const v = { total: 0, contados: 0, estimados: 0 };
+  for (const p of produtos) {
+    if (p.contado === null && p.ultimaQuantidade === null) continue;
+    v.total += (p.contado ?? p.ultimaQuantidade ?? 0) * (p.custo ?? 0);
+    if (p.contado === null) v.estimados += 1; else v.contados += 1;
+  }
+  return { ...v, total: r2(v.total) };
+}
+
+/** Precisa repor: contado e no mínimo ou abaixo. Sugere completar até o dobro do mínimo. */
+export function reposicao(contado: number | null, minimo: number | null): number | null {
+  if (contado === null || minimo === null || contado > minimo) return null;
+  return Math.max(1, Math.ceil(minimo * 2 - contado));
+}
+
+// ---------------------------------------------------------------- previsão de caixa
+/**
+ * Saldo previsto dia a dia. `medias`: resultado médio do caixa por dia da semana (0 = domingo).
+ * Conta vencida e não paga entra no primeiro dia.
+ */
+export function preverCaixa({ inicio, dias, saldoInicial, medias, contas }: {
+  inicio: string; dias: number; saldoInicial: number; medias: number[]; contas: { data: string; valor: number }[];
+}) {
+  const pagar = new Map<string, number>();
+  for (const c of contas) {
+    const d = c.data < inicio ? inicio : c.data;
+    pagar.set(d, (pagar.get(d) ?? 0) + c.valor);
+  }
+  let saldo = saldoInicial;
+  const linhas = Array.from({ length: dias }, (_, i) => {
+    const data = somarDias(inicio, i);
+    const entra = r2(medias[diaSemana(data)] ?? 0);
+    const sai = r2(pagar.get(data) ?? 0);
+    saldo = r2(saldo + entra - sai);
+    return { data, entra, sai, saldo };
+  });
+  const menor = linhas.reduce((a, l) => (l.saldo < a.saldo ? l : a), linhas[0]);
+  return { linhas, menor, primeiroNegativo: linhas.find((l) => l.saldo < 0) ?? null, entra: soma(linhas, (l) => l.entra), sai: soma(linhas, (l) => l.sai) };
+}
+
+/** 0 = domingo … 6 = sábado, sem depender do fuso do servidor. */
+export const diaSemana = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
+
+// ---------------------------------------------------------------- diferenças do caixa
+/** Dias em que o caixa não bateu com o sistema por mais de `tolerancia`. Dia sem valor do sistema fica de fora. */
+export function diferencasCaixa<T extends { data: string; sistema: number; conferencia: number }>(dias: T[], tolerancia = 5) {
+  const conferidos = dias.filter((d) => d.sistema > 0);
+  const lista = conferidos.filter((d) => Math.abs(d.conferencia) > tolerancia);
+  return {
+    conferidos: conferidos.length, lista,
+    falta: soma(lista.filter((d) => d.conferencia < 0), (d) => -d.conferencia),
+    sobra: soma(lista.filter((d) => d.conferencia > 0), (d) => d.conferencia),
+    porDiaSemana: DIAS_SEMANA.map((nome, i) => {
+      const doDia = lista.filter((d) => diaSemana(d.data) === i);
+      return { nome, dias: doDia.length, total: soma(doDia, (d) => Math.abs(d.conferencia)) };
+    }),
+  };
+}
+
 // ---------------------------------------------------------------- análises
 export type MesAnalise = {
   mes: string; vendas: number; dinheiro: number; cartao: number; pix: number;
@@ -179,6 +283,13 @@ export function calcularMes(m: MesAnalise): MesCalculado {
     margem: m.vendas > 0 ? lucro / m.vendas : null,
     ticketDia: m.dias_caixa > 0 ? m.vendas / m.dias_caixa : null,
   };
+}
+
+/** Primeiros dias de um mês (até `dia`), para comparar um mês em andamento com os mesmos dias de outro. */
+export function periodoParcial(mes: string, dia: number): { inicio: string; fim: string } {
+  const { inicio, fim } = limitesMes(mes);
+  const ate = `${mes}-${String(dia).padStart(2, "0")}`;
+  return { inicio, fim: ate < fim ? ate : fim };
 }
 
 /** Variação relativa entre dois valores; null quando a base é zero. */
@@ -290,8 +401,7 @@ export function mediaPorDiaSemana(dias: { data: string; total: number }[]) {
   const soma = Array(7).fill(0) as number[];
   const qtd = Array(7).fill(0) as number[];
   for (const d of dias) {
-    const [a, m, dd] = d.data.split("-").map(Number);
-    const ds = new Date(Date.UTC(a, m - 1, dd)).getUTCDay();
+    const ds = diaSemana(d.data);
     soma[ds] += d.total;
     qtd[ds] += 1;
   }

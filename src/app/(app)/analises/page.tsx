@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Cartao, Titulo, cn, inputCls } from "@/components/ui";
 import { mediaPorDiaSemana, variacao, type MesCalculado } from "@/lib/calculos";
-import { analiseMensal, comprasPorCategoria, vendasDiarias } from "@/lib/consultas";
+import { analiseMensal, comprasPorCategoria, parcialDoMes, ultimoDiaCaixa, vendasDiarias } from "@/lib/consultas";
 import { brl, deslocarMes, hojeISO, nomeMes } from "@/lib/formato";
 import { COR } from "./cores";
 import { Barras, BarrasHorizontais, Linhas } from "./graficos";
@@ -65,9 +65,18 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
     rotulo: rot(m), atual: m.vendas, anterior: porMes.get(deslocarMes(m.mes, -12))?.vendas ?? null,
   }));
 
-  const ult = porMes.get(mesAtual);
-  const ant = porMes.get(deslocarMes(mesAtual, -1));
-  const anoPassado = porMes.get(deslocarMes(mesAtual, -12));
+  // Mês em andamento: só até o último dia com caixa lançado, contra os mesmos dias do mês e do ano anterior.
+  // No começo do mês, sem nenhum caixa, o destaque mostra o último mês fechado.
+  const dia = await ultimoDiaCaixa(mesAtual);
+  const [ult, ant, anoPassado] = dia
+    ? await Promise.all([parcialDoMes(mesAtual, dia), parcialDoMes(deslocarMes(mesAtual, -1), dia), parcialDoMes(deslocarMes(mesAtual, -12), dia)])
+    : [porMes.get(fechado), porMes.get(deslocarMes(fechado, -1)), porMes.get(deslocarMes(fechado, -12))];
+  const destaque = dia ? `${nomeMes(mesAtual).split(" ")[0]} até dia ${dia}` : nomeMes(fechado);
+  const mesesAnteriores = dia ? "mesmos dias do mês anterior" : "mês anterior";
+  // Tabela "melhorou/piorou": sempre meses completos.
+  const mFechado = porMes.get(fechado);
+  const mAntes = porMes.get(deslocarMes(fechado, -1));
+  const mAno = porMes.get(deslocarMes(fechado, -12));
   // Despesas, lucro e margem só se comparam com meses que já tinham boletos/gastos fixos lançados.
   const temDespesas = (m?: MesCalculado) => (m && m.boletos + m.fixos > 0 ? m : undefined);
   const SO_COM_DESPESAS = new Set(["despesas", "lucro", "margem", "boletos", "fixos"]);
@@ -96,11 +105,12 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
       </nav>
 
       {/* Mês atual em destaque, com comparações */}
-      <section aria-label={`Resultado de ${nomeMes(mesAtual)}`} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Destaque rotulo={`Receita · ${nomeMes(mesAtual)}`} valor={ult?.vendas} anterior={ant?.vendas} anoPassado={anoPassado?.vendas} melhorSobe />
-        <Destaque rotulo={`Despesas · ${nomeMes(mesAtual)}`} valor={ult?.despesas} anterior={temDespesas(ant)?.despesas} anoPassado={temDespesas(anoPassado)?.despesas} melhorSobe={false} />
-        <Destaque rotulo={`Lucro · ${nomeMes(mesAtual)}`} valor={ult?.lucro} anterior={temDespesas(ant)?.lucro} anoPassado={temDespesas(anoPassado)?.lucro} melhorSobe />
-        <Destaque rotulo={`Compras · ${nomeMes(mesAtual)}`} valor={ult?.compras} anterior={ant?.compras} anoPassado={anoPassado?.compras} melhorSobe={false} />
+      <section aria-label={`Resultado de ${destaque}`} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Destaque rotulo={`Receita · ${destaque}`} base={mesesAnteriores} valor={ult?.vendas} anterior={ant?.vendas} anoPassado={anoPassado?.vendas} melhorSobe />
+        <Destaque rotulo={`Despesas · ${destaque}`} base={mesesAnteriores} valor={ult?.despesas} anterior={temDespesas(ant)?.despesas} anoPassado={temDespesas(anoPassado)?.despesas} melhorSobe={false} />
+        <Destaque rotulo={`Lucro · ${destaque}`} base={mesesAnteriores} valor={ult?.lucro} anterior={temDespesas(ant)?.lucro} anoPassado={temDespesas(anoPassado)?.lucro} melhorSobe />
+        <Destaque rotulo={`Compras · ${destaque}`} base={mesesAnteriores} valor={ult?.compras} anterior={ant?.compras} anoPassado={anoPassado?.compras} melhorSobe={false} />
+        {dia && <p className="text-xs text-stone-600 sm:col-span-2 xl:col-span-4">O mês ainda não terminou: a comparação usa só os dias 1 a {dia} de cada mês (boletos e gastos fixos pela data de vencimento).</p>}
       </section>
 
       <div className="grid gap-4 lg:gap-6 2xl:grid-cols-2">
@@ -204,9 +214,9 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
                 return (
                   <tr key={ind.chave}>
                     <td className="py-2.5 font-medium">{ind.nome}</td>
-                    <td className="n font-semibold">{fmt(v(ult))}</td>
-                    <td className="n"><Mudanca atual={v(ult)} base={v(SO_COM_DESPESAS.has(ind.chave) ? temDespesas(ant) : ant)} melhorSobe={ind.melhorSobe} pontos={ind.formato === "pct"} /></td>
-                    <td className="n"><Mudanca atual={v(ult)} base={v(SO_COM_DESPESAS.has(ind.chave) ? temDespesas(anoPassado) : anoPassado)} melhorSobe={ind.melhorSobe} pontos={ind.formato === "pct"} /></td>
+                    <td className="n font-semibold">{fmt(v(mFechado))}</td>
+                    <td className="n"><Mudanca atual={v(mFechado)} base={v(SO_COM_DESPESAS.has(ind.chave) ? temDespesas(mAntes) : mAntes)} melhorSobe={ind.melhorSobe} pontos={ind.formato === "pct"} /></td>
+                    <td className="n"><Mudanca atual={v(mFechado)} base={v(SO_COM_DESPESAS.has(ind.chave) ? temDespesas(mAno) : mAno)} melhorSobe={ind.melhorSobe} pontos={ind.formato === "pct"} /></td>
                   </tr>
                 );
               })}
@@ -246,14 +256,14 @@ export default async function AnalisesPage({ searchParams }: PageProps<"/analise
   );
 }
 
-function Destaque({ rotulo, valor, anterior, anoPassado, melhorSobe, nota }:
-  { rotulo: string; valor?: number; anterior?: number; anoPassado?: number; melhorSobe: boolean; nota?: string }) {
+function Destaque({ rotulo, valor, anterior, anoPassado, melhorSobe, base, nota }:
+  { rotulo: string; valor?: number; anterior?: number; anoPassado?: number; melhorSobe: boolean; base: string; nota?: string }) {
   return (
     <div className="rounded-lg border border-stone-200 border-t-4 border-t-marca-600 bg-white p-4 shadow-sm lg:p-5">
       <p className="text-xs font-semibold uppercase tracking-wide text-stone-600">{rotulo}</p>
       <p className="mt-1 font-display text-3xl font-bold tabular-nums lg:text-4xl">{valor === undefined ? "—" : brl(valor)}</p>
       <div className="mt-2 grid gap-1 text-sm">
-        {anterior !== undefined && <p>vs. mês anterior: <Mudanca atual={valor ?? null} base={anterior} melhorSobe={melhorSobe} /></p>}
+        {anterior !== undefined && <p>vs. {base}: <Mudanca atual={valor ?? null} base={anterior} melhorSobe={melhorSobe} /></p>}
         {anoPassado !== undefined && <p>vs. ano passado: <Mudanca atual={valor ?? null} base={anoPassado} melhorSobe={melhorSobe} /></p>}
         {nota && <p className="text-xs text-stone-600">{nota}</p>}
       </div>

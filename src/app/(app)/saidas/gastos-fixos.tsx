@@ -2,15 +2,15 @@ import { BotaoAcao } from "@/components/formulario";
 import { Abrir, Cartao, Kpi, Vazio } from "@/components/ui";
 import { brl, dataBR, nomeMes, plural } from "@/lib/formato";
 import { exigirUsuario } from "@/lib/supabase/server";
-import { gerarFixosMes, salvarFixoMes } from "./actions";
+import { desfazerFixosMes, excluirFixoMes, gerarFixosMes, salvarFixoMes } from "./actions";
 import { FormGastoFixo, FormValorFixoMes } from "./forms";
 
-type FixoMes = { id: number; valor: number; vencimento: string | null; pago: boolean; gastos_fixos: { descricao: string } | null };
+type FixoMes = { id: number; gasto_fixo_id: number; valor: number; vencimento: string | null; pago: boolean; gastos_fixos: { descricao: string } | null };
 
 async function carregar(mes: string) {
   const { sb } = await exigirUsuario();
   const [{ data: doMes }, { data: cadastro }] = await Promise.all([
-    sb.from("gastos_fixos_mes").select("id, valor, vencimento, pago, gastos_fixos(descricao)").eq("mes", `${mes}-01`).order("vencimento"),
+    sb.from("gastos_fixos_mes").select("id, gasto_fixo_id, valor, vencimento, pago, gastos_fixos(descricao)").eq("mes", `${mes}-01`).order("vencimento"),
     sb.from("gastos_fixos").select("id, descricao, valor, dia_vencimento, ativo").order("ativo", { ascending: false }).order("dia_vencimento"),
   ]);
   return { doMes: (doMes ?? []) as unknown as FixoMes[], cadastro: cadastro ?? [] };
@@ -25,10 +25,27 @@ async function KpiTotal({ mes }: { mes: string }) {
 export async function GastosFixos({ mes }: { mes: string }) {
   const { doMes, cadastro } = await carregar(mes);
   const total = doMes.reduce((a, f) => a + Number(f.valor), 0);
+  const lancados = new Set(doMes.map((f) => f.gasto_fixo_id));
+  const faltam = cadastro.filter((c) => c.ativo && !lancados.has(c.id));
+  const abertos = doMes.filter((f) => !f.pago);
+  const somar = (l: { valor: number }[]) => brl(l.reduce((a, f) => a + Number(f.valor), 0));
   return (
     <>
       <Cartao titulo={<span>Gastos fixos de <span>{nomeMes(mes)}</span></span>}
-        acao={<BotaoAcao acao={gerarFixosMes} campos={{ mes }} variante="secundario">Lançar fixos do mês</BotaoAcao>}>
+        acao={<span className="flex flex-wrap gap-2">
+          {faltam.length > 0 && (
+            <BotaoAcao acao={gerarFixosMes} campos={{ mes }} variante="secundario"
+              confirmar={`Lançar ${plural(faltam.length, "gasto fixo", "gastos fixos")} em ${nomeMes(mes)}, no total de ${somar(faltam)}?`}>
+              {doMes.length ? `Lançar os ${faltam.length} que faltam` : `Lançar fixos do mês (${faltam.length})`}
+            </BotaoAcao>
+          )}
+          {abertos.length > 0 && (
+            <BotaoAcao acao={desfazerFixosMes} campos={{ mes }} variante="perigo"
+              confirmar={`Retirar de ${nomeMes(mes)} ${plural(abertos.length, "gasto fixo em aberto", "gastos fixos em aberto")} (${somar(abertos)})? Os já pagos e o cadastro continuam.`}>
+              Retirar os em aberto
+            </BotaoAcao>
+          )}
+        </span>}>
         {doMes.length === 0 ? <Vazio>Nenhum gasto fixo lançado neste mês. Use “Lançar fixos do mês”.</Vazio> : (
           <>
             <ul className="divide-y divide-stone-100 text-sm">
@@ -46,6 +63,8 @@ export async function GastosFixos({ mes }: { mes: string }) {
                     <BotaoAcao acao={salvarFixoMes} campos={{ id: f.id, valor: String(f.valor), pago: f.pago ? "0" : "1" }} variante={f.pago ? "secundario" : "primario"}>
                       {f.pago ? "Desfazer" : "Pagar"}
                     </BotaoAcao>
+                    <BotaoAcao acao={excluirFixoMes} campos={{ id: f.id }} variante="perigo"
+                      confirmar={`Retirar ${f.gastos_fixos?.descricao ?? "este gasto"} (${brl(f.valor)}) de ${nomeMes(mes)}? O cadastro continua.`}>Retirar</BotaoAcao>
                   </span>
                 </li>
               ))}

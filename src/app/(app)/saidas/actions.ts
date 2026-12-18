@@ -155,6 +155,30 @@ export async function salvarFixoMes(_: Estado, fd: FormData): Promise<Estado> {
   return sucesso("Atualizado.");
 }
 
+/** Tira um gasto fixo do mês (o cadastro continua). */
+export async function excluirFixoMes(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ id: zId }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirModulo("saidas", "editar");
+  const { data, error } = await sb.from("gastos_fixos_mes").delete().eq("id", v.dados.id).select("id");
+  if (error) return falha(erroBanco(error));
+  if (!data?.length) return falha(NADA_GRAVADO);
+  atualizar();
+  return sucesso("Gasto fixo retirado do mês.");
+}
+
+/** Desfaz "Lançar fixos do mês": tira os que ainda não foram pagos. */
+export async function desfazerFixosMes(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/) }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirModulo("saidas", "editar");
+  const { data, error } = await sb.from("gastos_fixos_mes").delete().eq("mes", `${v.dados.mes}-01`).eq("pago", false).select("id");
+  if (error) return falha(erroBanco(error));
+  if (!data?.length) return falha("Não há gasto fixo em aberto neste mês para retirar.");
+  atualizar();
+  return sucesso(`${plural(data.length, "gasto fixo retirado", "gastos fixos retirados")} do mês.`);
+}
+
 // ---------------------------------------------------------------- importar boleto
 
 /** Avisa na tela de conferência se a linha digitável já está lançada. */

@@ -13,10 +13,11 @@ const zUuid = z.uuid("Usuário inválido");
 /** Lê os campos perm_<modulo> ("", "ver", "editar") do formulário. */
 function lerPermissoes(fd: FormData): Partial<Record<Modulo, Nivel>> {
   const p: Partial<Record<Modulo, Nivel>> = {};
-  for (const { chave } of MODULOS) {
+  for (const m of MODULOS) {
+    const { chave } = m;
     const v = fd.get(`perm_${chave}`);
     if (v === "ver" || v === "editar") p[chave] = chave === "analises" ? "ver" : v;
-    if (v === "lancar" && chave === "caixa") p.caixa = "lancar";
+    if (v === "lancar" && "lancar" in m) p[chave] = "lancar";
   }
   return p;
 }
@@ -41,6 +42,17 @@ export async function salvarMeuNome(_: Estado, fd: FormData): Promise<Estado> {
   if (error) return falha("Não foi possível salvar o nome.");
   revalidatePath("/", "layout");
   return sucesso("Nome salvo.");
+}
+
+export async function alternarAviso(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ ligar: z.enum(["0", "1"]) }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirUsuario();
+  const ligar = v.dados.ligar === "1";
+  const { error } = await sb.rpc("alterar_meu_aviso", { ligar });
+  if (error) return falha("Não foi possível mudar o aviso.");
+  revalidatePath("/perfil");
+  return sucesso(ligar ? "Aviso ligado." : "Aviso desligado.");
 }
 
 export async function trocarMinhaSenha(_: Estado, fd: FormData): Promise<Estado> {

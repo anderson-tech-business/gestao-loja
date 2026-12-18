@@ -16,7 +16,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
   const { sb } = await exigirUsuario();
   const [{ data: produto }, { data: compras }, { data: categorias }, { data: cfg }] = await Promise.all([
     sb.from("produtos").select("id, nome, categoria_id, codigo, unidade, fornecedor, estoque_atual, estoque_minimo, observacao, ativo, categorias(nome)").eq("id", id).maybeSingle(),
-    sb.from("compras_produto").select("id, data, preco_compra, preco_venda, quantidade").eq("produto_id", id).order("data").order("id"),
+    sb.from("compras_produto").select("id, data, preco_compra, preco_venda, quantidade, soma_estoque").eq("produto_id", id).order("data").order("id"),
     sb.from("categorias").select("id, nome").order("nome"),
     sb.from("configuracoes").select("valor").eq("chave", "aliquota_imposto").maybeSingle(),
   ]);
@@ -128,7 +128,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produtos/[id]"
                     <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm text-marca-800">Editar</summary>
                     <div className="mt-2 grid gap-2">
                       <FormCompra produtoId={id} hoje={hoje} compra={c} />
-                      <div><BotaoAcao acao={excluirCompra} campos={{ id: c.id }} variante="perigo" confirmar="Excluir esta compra?">Excluir compra</BotaoAcao></div>
+                      <div><BotaoAcao acao={excluirCompra} campos={{ id: c.id }} variante="perigo" confirmar={c.soma_estoque ? `Excluir esta compra? ${dec(c.quantidade)} ${produto.unidade} saem do estoque.` : "Excluir esta compra?"}>Excluir compra</BotaoAcao></div>
                     </div>
                   </details>
                 </li>

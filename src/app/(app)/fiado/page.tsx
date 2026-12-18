@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Abrir, Cartao, Kpi, Kpis, SeletorMes, Titulo, Vazio, corReceber, inputCls } from "@/components/ui";
+import { Abrir, Cartao, Kpi, Kpis, LinkBotao, SeletorMes, Titulo, Vazio, corReceber, inputCls } from "@/components/ui";
 import { fiadoAReceber } from "@/lib/consultas";
 import { brl, hojeISO, mesParam, nomeMes, plural, texto } from "@/lib/formato";
 import { padraoBusca } from "@/lib/normalizar";
@@ -37,7 +37,7 @@ export default async function FiadoPage({ searchParams }: PageProps<"/fiado">) {
 
   return (
     <>
-      <Titulo>Fiado</Titulo>
+      <Titulo acao={<span className="flex flex-wrap gap-2"><LinkBotao href="/fiado/cobranca" variante="secundario">Cobrar clientes</LinkBotao><LinkBotao href="/fiado/clientes" variante="secundario">Cadastros</LinkBotao></span>}>Fiado</Titulo>
 
       <Abrir rotulo="+ Lançar fiado" aberto>
         <FormFiado clientes={(clientes ?? []).map((c) => c.nome)} hoje={hojeISO()} />

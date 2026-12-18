@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Avisos } from "@/components/avisos";
+import { BotaoAssistente } from "@/components/botao-assistente";
 import { Navegacao } from "@/components/navegacao";
 import { boletosUrgentes } from "@/lib/consultas";
 import { MODULOS, meuPerfil, pode } from "@/lib/permissoes";
@@ -19,7 +20,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </main>
     );
   }
-  const liberados = MODULOS.filter((m) => pode(perfil, m.chave) || (m.chave === "caixa" && pode(perfil, "caixa", "lancar"))).map((m) => `/${m.chave}`);
+  const liberados = MODULOS.filter((m) => pode(perfil, m.chave) || pode(perfil, m.chave, "lancar")).map((m) => `/${m.chave}`);
   const verSaidas = pode(perfil, "saidas");
   const { vencidos, hoje, amanha } = verSaidas ? await boletosUrgentes()
     : { vencidos: { lista: [], total: 0 }, hoje: { lista: [], total: 0 }, amanha: { lista: [], total: 0 } };
@@ -31,14 +32,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const urgente = vencidos.lista.length + hoje.lista.length > 0;
   return (
     <div className="flex min-h-dvh flex-col pb-20 sm:pb-6">
-      <header className="sticky top-0 z-10 bg-grafite-900 text-white shadow">
+      <header className="sticky top-0 z-10 bg-grafite-900 text-white shadow print:hidden">
         <div className="flex items-center justify-between gap-4 px-4 lg:px-8">
           <Link href="/" className="flex min-h-14 items-center gap-2">
             <svg aria-hidden viewBox="0 0 32 32" className="size-8 rounded bg-marca-600 p-1">
               {/* tijolos */}
               <path d="M3 7h12v5H3zM17 7h12v5H17zM3 14h6v5H3zM11 14h10v5H11zM23 14h6v5h-6zM3 21h12v5H3zM17 21h12v5H17z" fill="#fff" />
             </svg>
-            <span className="titulo-display text-xl font-bold uppercase tracking-wide">Gestão da Loja</span>
+            <span className="titulo-display text-xl font-bold uppercase tracking-wide whitespace-nowrap sm:hidden xl:inline">Gestão da Loja</span>
           </Link>
           <Navegacao variante="topo" liberados={liberados} />
           <div className="-mr-2 flex items-center">
@@ -61,13 +62,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="faixa-obra" aria-hidden />
       </header>
       <main className="grid min-w-0 gap-4 p-4 lg:gap-6 lg:px-8 lg:py-6 [&>*]:min-w-0">{children}</main>
-      {pode(perfil, "analises") && (
-        <Link href="/assistente" aria-label="Abrir o assistente de gestão"
-          className="fixed bottom-24 right-4 z-20 flex min-h-14 items-center gap-2 rounded-full bg-marca-700 px-5 font-semibold text-white shadow-lg hover:bg-marca-800 sm:bottom-6 sm:right-6">
-          <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.8}><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>
-          <span className="hidden sm:inline">Assistente</span>
-        </Link>
-      )}
+      {pode(perfil, "analises") && <BotaoAssistente />}
       <Avisos />
       <Navegacao variante="rodape" liberados={liberados} />
     </div>

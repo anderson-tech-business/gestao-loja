@@ -2,9 +2,9 @@ import Link from "next/link";
 import { Formulario, Enviar, BotaoAcao } from "@/components/formulario";
 import { Abrir, Campo, Cartao, Titulo, inputCls } from "@/components/ui";
 import { dataBR } from "@/lib/formato";
-import { MODULOS, meuPerfil, type Perfil } from "@/lib/permissoes";
+import { MODULOS, meuPerfil, pode, type Perfil } from "@/lib/permissoes";
 import { exigirUsuario } from "@/lib/supabase/server";
-import { criarUsuario, redefinirSenha, removerUsuario, salvarMeuNome, salvarPermissoes, trocarMinhaSenha, zerarAutenticador } from "./actions";
+import { alternarAviso, criarUsuario, redefinirSenha, removerUsuario, salvarMeuNome, salvarPermissoes, trocarMinhaSenha, zerarAutenticador } from "./actions";
 
 export const metadata = { title: "Perfil — Gestão da Loja" };
 
@@ -19,7 +19,7 @@ export default async function PerfilPage() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Titulo>Perfil</Titulo>
-        {perfil.admin && <Link href="/configuracoes" className="min-h-10 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:bg-stone-50">Configurações e uso de IA ›</Link>}
+        {perfil.admin && <span className="flex flex-wrap gap-2"><Link href="/historico" className="min-h-10 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:bg-stone-50">Histórico e lixeira ›</Link><Link href="/configuracoes" className="min-h-10 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:bg-stone-50">Configurações e uso de IA ›</Link></span>}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Cartao titulo="Meus dados">
@@ -28,6 +28,12 @@ export default async function PerfilPage() {
             <Campo rotulo="Nome"><input name="nome" defaultValue={perfil.nome ?? ""} maxLength={80} className={inputCls} /></Campo>
             <Enviar>Salvar nome</Enviar>
           </Formulario>
+          {pode(perfil, "saidas") && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-4 text-sm">
+              <span><b>Aviso de boletos por e-mail</b><span className="block text-xs text-stone-600">Todo dia às 7h, se houver boleto vencido, de hoje ou de amanhã. Só funciona depois de configurar o envio (docs/setup.md).</span></span>
+              <BotaoAcao acao={alternarAviso} campos={{ ligar: perfil.aviso_boletos ? "0" : "1" }}>{perfil.aviso_boletos ? "Desligar" : "Ligar"}</BotaoAcao>
+            </div>
+          )}
         </Cartao>
         <Cartao titulo="Trocar minha senha">
           <Formulario acao={trocarMinhaSenha}>
@@ -110,12 +116,12 @@ function EditorPermissoes({ atual }: { atual?: Perfil }) {
   return (
     <fieldset className="grid gap-2">
       <legend className="mb-1 text-sm font-semibold">O que esta pessoa pode acessar</legend>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {MODULOS.map((m) => (
           <Campo key={m.chave} rotulo={m.rotulo}>
             <select name={`perm_${m.chave}`} defaultValue={atual?.permissoes[m.chave] ?? ""} className={inputCls}>
               <option value="">Sem acesso</option>
-              {m.chave === "caixa" && <option value="lancar">Só lançar (não vê valores)</option>}
+              {"lancar" in m && <option value="lancar">{m.lancar}</option>}
               <option value="ver">Só ver</option>
               {m.chave !== "analises" && <option value="editar">Ver e editar</option>}
             </select>

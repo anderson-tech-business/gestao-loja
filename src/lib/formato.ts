@@ -119,3 +119,30 @@ export function texto(v: string | string[] | undefined): string {
 export function plural(n: number, singular: string, pluralForma = `${singular}s`): string {
   return `${n} ${n === 1 ? singular : pluralForma}`;
 }
+
+/** Telefone só com DDD + número (10 ou 11 dígitos), sem o 55; null se não parecer um telefone do Brasil. */
+export function lerTelefone(txt: string | null | undefined): string | null {
+  const d = String(txt ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  const n = d.length > 11 && d.startsWith("55") ? d.slice(2) : d;
+  return /^[1-9]\d{9,10}$/.test(n) ? n : null;
+}
+
+/** "84999990000" → "(84) 99999-0000" */
+export function telefoneBR(t: string | null | undefined): string {
+  return t ? t.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3") : "";
+}
+
+/** Link que abre a conversa no WhatsApp com o texto pronto (quem envia é a pessoa). Sem telefone, escolhe o contato lá. */
+export function linkWhatsApp(telefone: string | null | undefined, mensagem: string): string {
+  return `https://wa.me/${telefone ? `55${telefone}` : ""}?text=${encodeURIComponent(mensagem)}`;
+}
+
+/** Mensagem de cobrança do fiado. */
+export function mensagemCobranca(nome: string, total: number, desde: string | null): string {
+  const primeiro = nome.trim().split(/\s+/)[0].toLowerCase().replace(/^\p{L}/u, (c) => c.toUpperCase());
+  return `Olá, ${primeiro}! Tudo bem? Aqui é da loja. Consta no seu fiado o valor de ${brl(total)}${desde ? `, com compras desde ${nomeMes(desde).toLowerCase()}` : ""}. `
+    + "Quando puder, passe aqui ou me avise para combinarmos o pagamento. Se já pagou, me diga que eu confiro. Obrigado!";
+}
+
+/** Como o cliente pagou o fiado. */
+export const FORMAS_FIADO = { dinheiro: "Dinheiro", pix: "Pix", cartao: "Cartão" } as const;

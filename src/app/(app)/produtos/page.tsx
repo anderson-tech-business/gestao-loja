@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Abrir, Cartao, Kpi, Kpis, Titulo, Vazio, inputCls } from "@/components/ui";
+import { Abrir, Cartao, Kpi, Kpis, LinkBotao, Titulo, Vazio, inputCls } from "@/components/ui";
 import { brl, custo, dataBR, dec, hojeISO, num, plural, texto } from "@/lib/formato";
 import { padraoBusca } from "@/lib/normalizar";
 import { exigirUsuario } from "@/lib/supabase/server";
@@ -48,7 +48,7 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
 
   return (
     <>
-      <Titulo acao={<Link href={soma ? params({}) : params({ soma: "1" })} className="flex min-h-10 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm">{soma ? "Ocultar somatória" : "Somatória por categoria"}</Link>}>Produtos</Titulo>
+      <Titulo acao={<span className="flex flex-wrap gap-2"><LinkBotao href="/produtos/estoque" variante="secundario">Estoque e reposição</LinkBotao><Link href={soma ? params({}) : params({ soma: "1" })} className="flex min-h-10 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm">{soma ? "Ocultar somatória" : "Somatória por categoria"}</Link></span>}>Produtos</Titulo>
 
       <form action="/produtos" className="grid gap-2 sm:grid-cols-[1fr_200px_200px_auto]">
         <input name="q" defaultValue={q} placeholder="Buscar produto (ex.: luva 3/4)" className={inputCls} aria-label="Buscar produto" />

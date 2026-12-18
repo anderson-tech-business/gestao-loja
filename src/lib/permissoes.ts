@@ -4,25 +4,26 @@ import { redirect } from "next/navigation";
 import { exigirUsuario } from "./supabase/server";
 
 export const MODULOS = [
+  { chave: "vendas", rotulo: "Vendas", lancar: "Só vender (não vê totais)" },
   { chave: "fiado", rotulo: "Fiado" },
-  { chave: "caixa", rotulo: "Caixa" },
+  { chave: "caixa", rotulo: "Caixa", lancar: "Só lançar (não vê valores)" },
   { chave: "saidas", rotulo: "Saídas" },
   { chave: "produtos", rotulo: "Produtos" },
   { chave: "analises", rotulo: "Análises" },
 ] as const;
 export type Modulo = (typeof MODULOS)[number]["chave"];
-/** "lancar" só existe no Caixa: registra o dia sem ver nenhum valor. */
+/** "lancar" existe no Caixa (registra o dia sem ver nenhum valor) e em Vendas (vende e vê só as próprias vendas de hoje). */
 export type Nivel = "ver" | "editar" | "lancar";
 
 export type Perfil = {
-  user_id: string; email: string; nome: string | null; admin: boolean; ativo: boolean;
+  user_id: string; email: string; nome: string | null; admin: boolean; ativo: boolean; aviso_boletos?: boolean;
   permissoes: Partial<Record<Modulo, Nivel>>;
 };
 
 /** Perfil de quem está logado (uma consulta por requisição). O banco aplica as mesmas regras via RLS. */
 export const meuPerfil = cache(async () => {
   const { sb, usuario } = await exigirUsuario();
-  const { data } = await sb.from("perfis").select("user_id, email, nome, admin, ativo, permissoes")
+  const { data } = await sb.from("perfis").select("user_id, email, nome, admin, ativo, permissoes, aviso_boletos")
     .eq("user_id", usuario.id).maybeSingle<Perfil>();
   return data ?? { user_id: usuario.id, email: usuario.email ?? "", nome: null, admin: false, ativo: false, permissoes: {} };
 });

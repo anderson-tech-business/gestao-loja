@@ -23,7 +23,7 @@ const GRUPOS: Grupo[] = [
 const CAMPOS = GRUPOS.flatMap((g) => g.campos);
 
 /** `cego`: quem só lança o caixa não vê totais nem conferência, e a data pode ser escolhida. */
-export function FormDia({ data, valores, cego = false }: { data: string; valores: Record<string, number | string | null>; cego?: boolean }) {
+export function FormDia({ data, valores, cego = false, registrado }: { data: string; registrado?: Record<string, string>; valores: Record<string, number | string | null>; cego?: boolean }) {
   const [v, setV] = useState<Record<string, string>>(() =>
     Object.fromEntries(CAMPOS.map(([k]) => [k, valores[k] != null && Number(valores[k]) !== 0 ? num(Number(valores[k])) : ""])));
   const n = (k: string) => lerValor(v[k]) ?? 0;
@@ -34,6 +34,12 @@ export function FormDia({ data, valores, cego = false }: { data: string; valores
       {cego ? (
         <Campo rotulo="Data do caixa"><input type="date" name="data" defaultValue={data} required className={inputCls} /></Campo>
       ) : <input type="hidden" name="data" value={data} />}
+      {registrado && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-stone-50 p-3 text-sm">
+          <span className="text-stone-700">Registrado aqui neste dia: {[registrado.sistema && `vendas à vista R$ ${registrado.sistema}`, registrado.fiado && `vendido fiado R$ ${registrado.fiado}`, registrado.pg_fiado && `fiado recebido R$ ${registrado.pg_fiado}`].filter(Boolean).join(" · ")}</span>
+          <button type="button" onClick={() => setV({ ...v, ...registrado })} className="min-h-10 rounded-lg border border-stone-300 bg-white px-3 font-medium hover:bg-stone-50">Usar estes valores</button>
+        </div>
+      )}
       {GRUPOS.map((g) => (
         <fieldset key={g.titulo} className="grid gap-2">
           <legend className="mb-1 text-sm font-semibold text-stone-800">{g.titulo}</legend>

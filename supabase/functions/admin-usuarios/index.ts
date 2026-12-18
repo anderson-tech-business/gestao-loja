@@ -3,7 +3,7 @@
 // Toda chamada confere, com o token de quem chamou, se é admin ativo em public.perfis.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const MODULOS = ["fiado", "caixa", "saidas", "produtos", "analises"];
+const MODULOS = ["vendas", "fiado", "caixa", "saidas", "produtos", "analises"];
 const NIVEIS = ["ver", "editar", "lancar"];
 
 const resposta = (corpo: unknown, status = 200) =>
@@ -14,7 +14,7 @@ function limparPermissoes(p: unknown): Record<string, string> {
   if (p && typeof p === "object") {
     for (const [k, v] of Object.entries(p as Record<string, unknown>)) {
       if (!MODULOS.includes(k) || typeof v !== "string" || !NIVEIS.includes(v)) continue;
-      if (v === "lancar" && k !== "caixa") continue; // "só lançar" existe apenas no Caixa
+      if (v === "lancar" && k !== "caixa" && k !== "vendas") continue; // "só lançar" existe apenas no Caixa e em Vendas
       saida[k] = k === "analises" ? "ver" : v;
     }
   }

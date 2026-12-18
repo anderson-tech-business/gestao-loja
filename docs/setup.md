@@ -39,3 +39,16 @@ Node 23.6.0 · npm (o pnpm não está instalado) · Python 3.13 · Docker 29.7.2
 ## Edge Function de usuários
 - Código em `supabase/functions/admin-usuarios`. Local: `npx supabase functions serve`. Produção: `npx supabase functions deploy admin-usuarios` (usa o login da CLI; a `service_role` é injetada pelo Supabase, nunca vai para a Vercel).
 - Usuário local "só lançar" para testes: `TESTE_CAIXA_EMAIL`/`TESTE_CAIXA_SENHA` no `.env.local`.
+
+## Aviso diário de boletos por e-mail
+Sem estes passos o resto do sistema funciona normalmente; só o e-mail não sai.
+1. No [Resend](https://resend.com), verifique um domínio e crie uma chave de envio.
+2. Publique a função: `npx supabase functions deploy aviso-boletos --no-verify-jwt` (quem protege é o segredo abaixo).
+3. Crie um segredo longo e aleatório e guarde na função: `npx supabase secrets set AVISO_SEGREDO=... RESEND_API_KEY=... AVISO_REMETENTE="Loja <avisos@seudominio.com.br>"`.
+4. No SQL Editor de produção, guarde o endereço e o **mesmo** segredo no Vault:
+   `select vault.create_secret('https://vmfmkbazrjjmmencdqhy.supabase.co/functions/v1/aviso-boletos', 'aviso_boletos_url');`
+   `select vault.create_secret('...', 'aviso_boletos_segredo');`
+5. Cada pessoa liga o aviso em Perfil. Para testar na hora: `select public.chamar_aviso_boletos();`.
+
+## Ordem de publicação da versão com Vendas
+Migrations → `functions deploy admin-usuarios` (conhece a permissão de Vendas) → push na `main`. O app novo lê colunas que só existem depois das migrations.

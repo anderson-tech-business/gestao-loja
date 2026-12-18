@@ -19,7 +19,7 @@ export function FormNovoProduto({ categorias, categoriaAtual, hoje }: { categori
       <Campo rotulo="…ou nova categoria"><input name="nova_categoria" className={inputCls} /></Campo>
       <Campo rotulo="Nome do produto" className="sm:col-span-2"><input name="nome" required className={inputCls} /></Campo>
       <CamposCadastro />
-      <p className="text-xs text-stone-600 sm:col-span-2">Primeira compra (opcional):</p>
+      <p className="text-xs text-stone-600 sm:col-span-2">Primeira compra (opcional). Ela entra no estoque; se você preencheu “Estoque atual” acima, vale o número informado.</p>
       <CamposCompra hoje={hoje} obrigatorio={false} />
       <Enviar className="sm:col-span-2">Cadastrar produto</Enviar>
     </Formulario>
@@ -37,7 +37,7 @@ function CamposCompra({ hoje, compra, obrigatorio = true }: { hoje: string; comp
   );
 }
 
-type Compra = { id: number; data: string; preco_compra: number; preco_venda: number; quantidade: number };
+type Compra = { id: number; data: string; preco_compra: number; preco_venda: number; quantidade: number; soma_estoque: boolean };
 
 export function FormCompra({ produtoId, hoje, compra }: { produtoId: number; hoje: string; compra?: Compra }) {
   return (
@@ -45,6 +45,10 @@ export function FormCompra({ produtoId, hoje, compra }: { produtoId: number; hoj
       <input type="hidden" name="produto_id" value={produtoId} />
       <input type="hidden" name="id" value={compra?.id ?? ""} />
       <CamposCompra hoje={hoje} compra={compra} />
+      <label className="col-span-2 flex min-h-10 items-center gap-2 text-sm sm:col-span-4">
+        <input type="checkbox" name="soma_estoque" defaultChecked={compra ? compra.soma_estoque : true} className="size-5" />
+        {compra ? "Esta compra conta no estoque (mudar aqui ajusta o estoque)" : "Somar ao estoque (desmarque se a mercadoria já foi contada)"}
+      </label>
       <Enviar className="col-span-2 sm:col-span-4">{compra ? "Salvar compra" : "Lançar compra"}</Enviar>
     </Formulario>
   );

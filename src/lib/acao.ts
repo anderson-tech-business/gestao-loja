@@ -54,5 +54,7 @@ export function erroBanco(e: { code?: string; message?: string } | null): string
   if (e.code === "23505") return "Já existe um registro com esses dados.";
   if (e.code === "23503") return "Registro em uso por outros lançamentos.";
   if (e.code === "23514") return "Algum valor está fora do permitido.";
+  if (e.code === "P0001" && e.message) return e.message; // mensagem escrita nas nossas funções do banco
+  if (e.code === "42501") return "Você não tem permissão para isso.";
   return `Erro ao salvar: ${e.message ?? e.code}`;
 }

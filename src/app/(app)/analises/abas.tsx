@@ -6,6 +6,7 @@ import { cn } from "@/components/ui";
 
 const ABAS = [
   { href: "/analises", rotulo: "Geral" },
+  { href: "/analises/previsao", rotulo: "Previsão de caixa" },
   { href: "/analises/produtos", rotulo: "Por produto" },
   { href: "/analises/indicadores", rotulo: "Indicadores do negócio" },
 ];
@@ -13,7 +14,7 @@ const ABAS = [
 export function AbasAnalise() {
   const atual = usePathname();
   return (
-    <nav aria-label="Seções de análise" className="flex gap-1 overflow-x-auto border-b-2 border-stone-300">
+    <nav aria-label="Seções de análise" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b-2 border-stone-300">
       {ABAS.map((a) => {
         const ativa = a.href === atual;
         return (

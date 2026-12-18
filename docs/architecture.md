@@ -48,13 +48,24 @@ Ficam em `src/lib/calculos.ts` (testadas) e são espelhadas nas views/colunas ge
 - Sem `--atualizar`, registros já importados não são alterados.
 
 ## Usuários e permissões (migrations `20261218000002` e `20261218000004`)
-- `perfis` (1 por usuário de `auth.users`, criado por gatilho): `admin`, `ativo` e `permissoes` (jsonb por aba: `fiado`, `caixa`, `saidas`, `produtos`, `analises`).
-- Níveis: `ver`, `editar` e, só no Caixa, `lancar` (registra um dia novo sem ler nenhum valor e sem alterar dias existentes). Aba ausente = sem acesso. Admin acessa tudo.
+- `perfis` (1 por usuário de `auth.users`, criado por gatilho): `admin`, `ativo` e `permissoes` (jsonb por aba: `vendas`, `fiado`, `caixa`, `saidas`, `produtos`, `analises`).
+- Níveis: `ver`, `editar` e, em Caixa e Vendas, `lancar` (em Vendas: registra vendas sem ver custo nem cancelar; no Caixa: registra um dia novo sem ler nenhum valor e sem alterar dias existentes). Aba ausente = sem acesso. Admin acessa tudo.
 - O banco aplica as regras: políticas RLS por aba com `pode_ver()`, `pode_editar()` e `pode_lancar()` (security definer). Quem vê Análises lê os dados de todas as abas (os gráficos somam tudo).
 - No app: `src/lib/permissoes.ts` (`meuPerfil`, `pode`, `exigirModulo`, `exigirAdmin`). Cada aba tem um `layout.tsx` que barra o acesso ou desativa os formulários (`SomenteLeitura`). As Server Actions pedem `exigirModulo(aba, "editar")`.
 - Criar/remover usuário e redefinir senha: Edge Function `supabase/functions/admin-usuarios` (a `service_role` existe só lá). Ela confere, pelo token de quem chamou, se é admin ativo. Publicar: `npx supabase functions deploy admin-usuarios`.
 
+## Vendas, estoque e histórico (migration `20261223000001`)
+- `vendas` e `venda_itens` só são escritas por `registrar_venda(jsonb)` e `cancelar_venda(id, motivo)`. Tudo numa transação: itens, baixa no estoque, cliente novo e fiado (`fiados.venda_id`). A `chave` enviada pela tela evita venda dobrada em clique repetido.
+- O estoque muda por `mover_estoque()`, chamada pela venda e pelo gatilho `compra_no_estoque` em `compras_produto`. `soma_estoque = false` marca compra que não entra no saldo (todas as anteriores à migration). `estoque_atual` nulo = sem contagem, e aí nada é somado. `salvar_contagem(jsonb)` grava em lote só os campos alterados.
+- `historico` recebe antes/depois por gatilho em 12 tabelas. Só admin lê; ninguém escreve direto. `desfazer(id)` não vale para vendas, configurações e perfis.
+- `v_cobranca`, `clientes_parecidos()` e `juntar_clientes(origem, destino)` atendem Cobrança e Cadastros.
+- Teste das regras no banco (desfaz tudo no fim): `docker exec -i supabase_db_loja-sistema psql -U postgres -v ON_ERROR_STOP=1 -q -At < supabase/tests/vendas_estoque_historico.sql`.
+
+## Aviso diário de boletos (migration `20261223000002`)
+`pg_cron` (10h UTC = 7h em São Paulo) → `chamar_aviso_boletos()` → `pg_net` → Edge Function `aviso-boletos` → e-mail pelo Resend. Endereço e segredo ficam no Vault; sem eles, nada é enviado. Recebe quem ligou o aviso no Perfil, está ativo e pode ver Saídas.
+
 ## Análises
+- **Previsão** (`/analises/previsao`): saldo informado + média por dia da semana das últimas 8 semanas (vendas + fiado recebido − saídas da gaveta) − boletos e gastos fixos em aberto. Cálculo em `preverCaixa()`.
 - Views: `v_analise_mes` (mês a mês), `v_compras_mes_categoria`, `v_compras_produto_mes` (base da análise por produto).
 - Abas: **Geral** (`/analises`), **Por produto** (`/analises/produtos`: filtros por período, categoria, fornecedor e nome; curva ABC; comparação de até 4 produtos) e **Indicadores** (`/analises/indicadores`: ROE, ROIC, ROA, margem, giro, P/L, valuation, payback).
 - Indicadores usam o lucro de 12 meses e o "balanço" informado pela admin (`configuracoes` com chaves `neg_*`). O fiado a receber entra sozinho; o estoque, se não for informado, é estimado pelo cadastro.

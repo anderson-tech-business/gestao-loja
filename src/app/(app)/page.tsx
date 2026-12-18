@@ -5,7 +5,7 @@ import { totaisDia } from "@/lib/calculos";
 import { analiseMensal, boletosUrgentes, fiadoAReceber } from "@/lib/consultas";
 import { COR } from "./analises/cores";
 import { Barras } from "./analises/graficos";
-import { brl, dataBR, deslocarMes, hojeISO, nomeMes, plural } from "@/lib/formato";
+import { brl, dataBR, deslocarMes, hojeISO, linkWhatsApp, nomeMes, plural } from "@/lib/formato";
 import { MODULOS, meuPerfil, pode } from "@/lib/permissoes";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { alternarPagoBoleto } from "./saidas/actions";
@@ -13,7 +13,7 @@ import { alternarPagoBoleto } from "./saidas/actions";
 export default async function Inicio({ searchParams }: PageProps<"/">) {
   const semAcesso = (await searchParams).sem_acesso;
   const perfil = await meuPerfil();
-  const v = { fiado: pode(perfil, "fiado"), caixa: pode(perfil, "caixa"), saidas: pode(perfil, "saidas"), produtos: pode(perfil, "produtos"), analises: pode(perfil, "analises") };
+  const v = { vendas: pode(perfil, "vendas"), fiado: pode(perfil, "fiado"), caixa: pode(perfil, "caixa"), saidas: pode(perfil, "saidas"), produtos: pode(perfil, "produtos"), analises: pode(perfil, "analises") };
   const vazioUrg = { vencidos: { lista: [], total: 0 }, hoje: { lista: [], total: 0 }, amanha: { lista: [], total: 0 } };
   const hoje = hojeISO();
   const mes = hoje.slice(0, 7);
@@ -51,7 +51,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           <LinkBotao href="/caixa">Lançar caixa</LinkBotao>
         </Cartao>
       )}
-      {!Object.values(v).some(Boolean) && !pode(perfil, "caixa", "lancar") && (
+      {pode(perfil, "vendas", "lancar") && <div><LinkBotao href="/vendas">Nova venda</LinkBotao></div>}
+      {!Object.values(v).some(Boolean) && !pode(perfil, "caixa", "lancar") && !pode(perfil, "vendas", "lancar") && (
         <p className="rounded-md border border-stone-300 bg-white px-4 py-3 text-stone-700">Nenhuma aba liberada ainda. Peça à administradora para liberar o seu acesso.</p>
       )}
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
@@ -78,6 +79,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                   </ul>
                 </div>
               ))}
+              <a href={linkWhatsApp(null, grupos.map(({ titulo, g }) => `*${titulo}* (${brl(g.total)})\n${g.lista.map((b) => `- ${b.descricao}: ${brl(b.valor)}`).join("\n")}`).join("\n\n"))}
+                target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-sm text-marca-800 hover:underline">Enviar esta lista pelo WhatsApp</a>
             </div>
           )}
         </Cartao>}

@@ -3,15 +3,21 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { NADA_GRAVADO, erroBanco, falha, sucesso, validar, zData, zId, zTexto, zValor, type Estado } from "@/lib/acao";
-import { dividirQuitacao } from "@/lib/calculos";
+import { distribuirPagamento, dividirQuitacao, quitacaoDoMes, totalDevido } from "@/lib/calculos";
 import { normalizar } from "@/lib/normalizar";
 import { exigirModulo } from "@/lib/permissoes";
 import type { exigirUsuario } from "@/lib/supabase/server";
-import { brl } from "@/lib/formato";
+import { brl, hojeISO, lerTelefone, lerValor, plural } from "@/lib/formato";
 
 type SB = Awaited<ReturnType<typeof exigirUsuario>>["sb"];
 const mesRef = (data: string) => `${data.slice(0, 7)}-01`;
-const atualizar = () => { revalidatePath("/fiado", "layout"); revalidatePath("/"); };
+const atualizar = () => { revalidatePath("/fiado", "layout"); revalidatePath("/caixa", "layout"); revalidatePath("/"); };
+const DE_VENDA = "Este fiado veio de uma venda. Para mudar ou excluir, cancele a venda em Vendas.";
+/** Fiado criado pelo sistema de vendas só sai com o cancelamento da venda. */
+async function veioDeVenda(sb: SB, id: number) {
+  const { data } = await sb.from("fiados").select("venda_id").eq("id", id).maybeSingle();
+  return data?.venda_id != null;
+}
 
 async function obterCliente(sb: SB, nome: string): Promise<number | string> {
   const buscar = () => sb.from("clientes").select("id").eq("nome_normalizado", normalizar(nome)).maybeSingle();
@@ -49,6 +55,7 @@ export async function editarFiado(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(schemaFiado.omit({ cliente: true }).extend({ id: zId }), fd);
   if ("erro" in v) return falha(v.erro);
   const { sb } = await exigirModulo("fiado", "editar");
+  if (await veioDeVenda(sb, v.dados.id)) return falha(DE_VENDA);
   const { data, error } = await sb.from("fiados").update({
     valor: v.dados.valor, produtos: v.dados.produtos || null, data: v.dados.data, mes_referencia: mesRef(v.dados.data),
   }).eq("id", v.dados.id).select("id");
@@ -62,6 +69,7 @@ export async function excluirFiado(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ id: zId }), fd);
   if ("erro" in v) return falha(v.erro);
   const { sb } = await exigirModulo("fiado", "editar");
+  if (await veioDeVenda(sb, v.dados.id)) return falha(DE_VENDA);
   const { data, error } = await sb.from("fiados").delete().eq("id", v.dados.id).select("id");
   if (error) return falha(erroBanco(error));
   if (!data?.length) return falha(NADA_GRAVADO);
@@ -94,9 +102,9 @@ export async function quitarMes(_: Estado, fd: FormData): Promise<Estado> {
   const v = validar(z.object({ cliente_id: zId, mes: z.string().regex(/^\d{4}-\d{2}-01$/), data: zData }), fd);
   if ("erro" in v) return falha(v.erro);
   const { sb } = await exigirModulo("fiado", "editar");
-  const { data: linha } = await sb.from("v_fiado_cliente_mes").select("saldo")
-    .eq("cliente_id", v.dados.cliente_id).eq("mes_referencia", v.dados.mes).maybeSingle();
-  const saldo = Number(linha?.saldo ?? 0);
+  const { data: meses, error: erroLeitura } = await sb.from("v_fiado_cliente_mes").select("mes_referencia, saldo").eq("cliente_id", v.dados.cliente_id);
+  if (erroLeitura) return falha(erroBanco(erroLeitura));
+  const saldo = quitacaoDoMes(meses ?? [], v.dados.mes); // crédito de outro mês já descontado
   if (saldo <= 0) return falha("Não há saldo a quitar neste mês.");
   const { error } = await sb.from("fiado_pagamentos").insert({
     cliente_id: v.dados.cliente_id, mes_referencia: v.dados.mes, valor: saldo, data: v.dados.data, observacao: "Quitação do mês",
@@ -135,4 +143,74 @@ export async function excluirPagamento(_: Estado, fd: FormData): Promise<Estado>
   if (!data?.length) return falha(NADA_GRAVADO);
   atualizar();
   return sucesso("Pagamento excluído.");
+}
+
+/** Recebe qualquer valor e abate dos meses em aberto, do mais antigo ao mais novo. */
+export async function receberFiado(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({
+    cliente_id: z.coerce.number({ error: "Escolha o cliente" }).int().positive("Escolha o cliente"), valor: zValor({ min: 0.01 }), data: zData,
+    forma: z.enum(["dinheiro", "pix", "cartao"], { error: "Escolha a forma" }),
+  }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirModulo("fiado", "editar");
+  const { data: meses, error: erroLeitura } = await sb.from("v_fiado_cliente_mes").select("mes_referencia, saldo").eq("cliente_id", v.dados.cliente_id);
+  if (erroLeitura) return falha(erroBanco(erroLeitura));
+  const { partes, sobra } = distribuirPagamento(meses ?? [], v.dados.valor);
+  const deve = totalDevido(meses ?? []);
+  if (sobra > 0) return falha(deve > 0 ? `Este cliente deve ${brl(deve)}. O valor recebido não pode ser maior que a dívida.` : "Este cliente não está devendo.");
+  const { error } = await sb.from("fiado_pagamentos").insert(partes.map((p) => ({
+    cliente_id: v.dados.cliente_id, mes_referencia: p.mes_referencia, valor: p.valor, data: v.dados.data, forma: v.dados.forma,
+  })));
+  if (error) return falha(erroBanco(error));
+  atualizar();
+  const resta = Math.round((deve - v.dados.valor) * 100) / 100;
+  return sucesso(`Recebido ${brl(v.dados.valor)}${partes.length > 1 ? `, dividido em ${plural(partes.length, "mês", "meses")}` : ""}. ${resta > 0 ? `Ainda deve ${brl(resta)}.` : "Dívida quitada."}`);
+}
+
+// ---------------------------------------------------------------- cadastro e cobrança
+export async function salvarContato(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ id: zId, nome: zTexto("o nome", 120).optional(), telefone: z.string().max(30), limite: z.string().max(20).optional() }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const telefone = lerTelefone(v.dados.telefone);
+  if (v.dados.telefone.trim() && !telefone) return falha("Telefone inválido. Escreva com o DDD, ex.: (84) 99999-0000.");
+  const limiteTexto = v.dados.limite?.trim();
+  const limite = limiteTexto ? lerValor(limiteTexto) : null;
+  if (limiteTexto && (limite === null || limite < 0)) return falha("Limite de fiado inválido.");
+  const { sb } = await exigirModulo("fiado", "editar");
+  const { data, error } = await sb.from("clientes").update({
+    telefone, ...(v.dados.limite !== undefined && { limite_fiado: limite }), ...(v.dados.nome && { nome: v.dados.nome.replace(/\s+/g, " ") }),
+  }).eq("id", v.dados.id).select("id");
+  if (error?.code === "23505") return falha("Já existe outro cliente com esse nome. Se for a mesma pessoa, junte os cadastros.");
+  if (error) return falha(erroBanco(error));
+  if (!data?.length) return falha(NADA_GRAVADO);
+  atualizar();
+  return sucesso("Cadastro salvo.");
+}
+
+export async function marcarCobrado(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ id: zId }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirModulo("fiado", "editar");
+  const { data, error } = await sb.from("clientes").update({ ultima_cobranca: hojeISO() }).eq("id", v.dados.id).select("id");
+  if (error) return falha(erroBanco(error));
+  if (!data?.length) return falha(NADA_GRAVADO);
+  atualizar();
+  return sucesso("Cobrança de hoje anotada.");
+}
+
+/** Passa tudo de `origem` (id ou nome) para `destino` e apaga o cadastro de origem. */
+export async function juntarClientes(_: Estado, fd: FormData): Promise<Estado> {
+  const v = validar(z.object({ destino: zId, origem: zId.optional(), origem_nome: z.string().trim().max(120).optional() }), fd);
+  if ("erro" in v) return falha(v.erro);
+  const { sb } = await exigirModulo("fiado", "editar");
+  let origem = v.dados.origem;
+  if (!origem) {
+    const { data } = await sb.from("clientes").select("id").eq("nome_normalizado", normalizar(v.dados.origem_nome ?? "")).maybeSingle();
+    if (!data) return falha("Não achei esse cliente. Escolha um nome da lista.");
+    origem = Number(data.id);
+  }
+  const { error } = await sb.rpc("juntar_clientes", { p_origem: origem, p_destino: v.dados.destino });
+  if (error) return falha(erroBanco(error));
+  atualizar();
+  return sucesso("Cadastros juntados.");
 }

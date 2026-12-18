@@ -18,7 +18,7 @@ export default async function CaixaPage({ searchParams }: PageProps<"/caixa">) {
   return (
     <>
       <Titulo acao={<SeletorMes mes={mes} base="/caixa" />}>Caixa</Titulo>
-      <div><LinkBotao href={`/caixa/dia/${hoje}`}>Lançar caixa de hoje</LinkBotao></div>
+      <div className="flex flex-wrap gap-2"><LinkBotao href={`/caixa/dia/${hoje}`}>Lançar caixa de hoje</LinkBotao><LinkBotao href={`/caixa/diferencas?mes=${mes}`} variante="secundario">Diferenças do caixa</LinkBotao></div>
 
       <Kpis>
         <Kpi rotulo="Entradas" valor={brl(r.entradas)} detalhe="vendas + fiado recebido" tom="pos" />

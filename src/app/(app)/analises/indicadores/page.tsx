@@ -1,7 +1,7 @@
 import { Enviar, Formulario } from "@/components/formulario";
 import { Abrir, Campo, Cartao, cn, inputCls } from "@/components/ui";
-import { calcularIndicadores, variacao, type MesCalculado, type ParametrosNegocio } from "@/lib/calculos";
-import { analiseMensal, fiadoAReceber } from "@/lib/consultas";
+import { calcularIndicadores, valorEstoque, variacao, type MesCalculado, type ParametrosNegocio } from "@/lib/calculos";
+import { analiseMensal, contasEmAberto, estoqueDosProdutos, fiadoAReceber } from "@/lib/consultas";
 import { brl, dec, deslocarMes, hojeISO, nomeMes, num } from "@/lib/formato";
 import { meuPerfil } from "@/lib/permissoes";
 import { exigirUsuario } from "@/lib/supabase/server";
@@ -14,34 +14,34 @@ export const metadata = { title: "Indicadores do negócio — Gestão da Loja" }
 
 const pct = (v: number | null) => (v === null ? "—" : `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
 const vezes = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}×`);
+const num0 = (n: number) => n.toLocaleString("pt-BR");
 const soma = (ms: MesCalculado[], k: "vendas" | "lucro") => ms.reduce((a, m) => a + m[k], 0);
 
 export default async function IndicadoresPage() {
   const perfil = await meuPerfil();
   const { sb } = await exigirUsuario();
-  const [todos, fiado, { data: cfg }, { data: somatoria }, { data: comEstoque }] = await Promise.all([
+  const [todos, fiado, { data: cfg }, produtos, contas] = await Promise.all([
     analiseMensal(),
     fiadoAReceber(),
     sb.from("configuracoes").select("chave, valor").like("chave", "neg_%"),
-    sb.from("v_produtos_somatoria").select("total_compra"),
-    sb.from("v_produto_ultima_compra").select("preco_compra, produto_id").not("preco_compra", "is", null).limit(5000),
+    estoqueDosProdutos(),
+    contasEmAberto(),
   ]);
-  const { data: estoques } = await sb.from("produtos").select("id, estoque_atual").not("estoque_atual", "is", null).limit(5000);
 
   const salvo = Object.fromEntries((cfg ?? []).map((c) => [c.chave.slice(4), Number(c.valor)])) as Partial<Record<ChaveParametro, number>>;
-  // Estoque: valor informado; senão quantidade cadastrada × último custo; senão a última compra de cada produto.
-  const custo = new Map((comEstoque ?? []).map((c) => [c.produto_id, Number(c.preco_compra)]));
-  const pelasQuantidades = (estoques ?? []).reduce((a, p) => a + Number(p.estoque_atual) * (custo.get(p.id) ?? 0), 0);
-  const pelasCompras = (somatoria ?? []).reduce((a, s) => a + Number(s.total_compra), 0);
-  const estoqueEstimado = pelasQuantidades > 0 ? pelasQuantidades : pelasCompras;
-  const origemEstoque = salvo.estoque ? "informado" : pelasQuantidades > 0 ? "estoque cadastrado × último custo" : "estimado pela última compra de cada produto";
+  // Estoque: valor informado; senão a contagem de cada produto × último custo e, onde não há contagem, a última compra.
+  const estoque = valorEstoque(produtos);
+  const origemEstoque = salvo.estoque ? "informado" : `${num0(estoque.contados)} produtos contados e ${num0(estoque.estimados)} estimados pela última compra`;
+  const aberto = contas.reduce((a, c) => a + c.valor, 0);
+  // Sem saber o dinheiro e os bens da loja, o patrimônio é só uma parte: não dá para dizer se o retorno é bom.
+  const balancoIncompleto = !salvo.caixaBanco || !salvo.outrosAtivos;
 
   const p: ParametrosNegocio = {
-    estoque: salvo.estoque || estoqueEstimado,
+    estoque: salvo.estoque || estoque.total,
     caixaBanco: salvo.caixaBanco ?? 0,
     fiadoReceber: fiado.total,
     outrosAtivos: salvo.outrosAtivos ?? 0,
-    dividas: salvo.dividas ?? 0,
+    dividas: (salvo.dividas ?? 0) + aberto,
     capitalInvestido: salvo.capitalInvestido ?? 0,
     multiploLucro: salvo.multiploLucro || 3,
     valorMercado: salvo.valorMercado ?? 0,
@@ -63,7 +63,7 @@ export default async function IndicadoresPage() {
     return { rotulo: `${m.mes.slice(5)}/${m.mes.slice(2, 4)}`, receita12: soma(j, "vendas"), lucro12: soma(j, "lucro"), margem: m.boletos + m.fixos > 0 ? m.margem : null };
   });
 
-  const cartoes: { nome: string; valor: string; explica: string; antes?: number | null; agora?: number | null; bom?: (v: number) => boolean }[] = [
+  const cartoes: { nome: string; valor: string; explica: string; antes?: number | null; agora?: number | null; bom?: (v: number) => boolean; semBalanco?: boolean }[] = [
     { nome: "ROE · retorno sobre o patrimônio", valor: pct(ind.roe), agora: ind.roe, antes: indAnt?.roe, bom: (v) => v >= 0.15,
       explica: "Lucro de 12 meses ÷ patrimônio líquido (bens − dívidas). Quanto o dinheiro do dono rendeu." },
     { nome: "ROIC · retorno sobre o capital investido", valor: pct(ind.roic), agora: ind.roic, antes: indAnt?.roic, bom: (v) => v >= 0.12,
@@ -89,9 +89,15 @@ export default async function IndicadoresPage() {
         <Base rotulo="Lucro · 12 meses" valor={brl(soma(atual, "lucro"))}
           comparar={indAnt ? variacao(soma(atual, "lucro"), soma(anterior, "lucro")) : null} />
         <Base rotulo="Ativo total" valor={brl(ind.ativoTotal)} nota={`estoque ${brl(p.estoque)} (${origemEstoque}) + caixa ${brl(p.caixaBanco)} + fiado ${brl(p.fiadoReceber)} + bens ${brl(p.outrosAtivos)}`} />
-        <Base rotulo="Patrimônio líquido" valor={brl(ind.patrimonioLiquido)} nota={`ativo − dívidas (${brl(p.dividas)})`} />
+        <Base rotulo="Patrimônio líquido" valor={brl(ind.patrimonioLiquido)} nota={`ativo − dívidas (${brl(p.dividas)}: ${brl(aberto)} em boletos e gastos fixos em aberto + ${brl(salvo.dividas ?? 0)} informados)`} />
       </section>
 
+      {balancoIncompleto && (
+        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Faltam {[!salvo.caixaBanco && "o dinheiro em caixa e no banco", !salvo.outrosAtivos && "os outros bens da loja"].filter(Boolean).join(" e ")} no balanço.
+          Sem isso, ROE, ROIC, ROA e giro saem maiores do que são.{perfil.admin ? " Preencha em “Editar parâmetros”, no fim da página." : ""}
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cartoes.map((c) => {
           const delta = c.agora != null && c.antes != null ? c.agora - c.antes : null;
@@ -99,11 +105,13 @@ export default async function IndicadoresPage() {
             <div key={c.nome} className="rounded-lg border border-stone-200 border-t-4 border-t-grafite-800 bg-white p-4 shadow-sm lg:p-5">
               <p className="text-xs font-semibold uppercase tracking-wide text-stone-600">{c.nome}</p>
               <p className="mt-1 font-display text-4xl font-bold tabular-nums">{c.valor}</p>
-              {c.bom && c.agora != null && (
+              {c.bom && c.agora != null && (balancoIncompleto && !c.semBalanco ? (
+                <p className="mt-1 text-sm font-semibold text-stone-600">estimativa: falta preencher o balanço</p>
+              ) : (
                 <p className={cn("mt-1 text-sm font-semibold", c.bom(c.agora) ? "text-green-700" : "text-amber-800")}>
                   {c.bom(c.agora) ? "✓ saudável" : "! abaixo do recomendado"}
                 </p>
-              )}
+              ))}
               {delta !== null && Math.abs(delta) > 0.0005 && (
                 <p className={cn("text-sm", delta > 0 ? "text-green-700" : "text-red-700")}>
                   {delta > 0 ? "▲" : "▼"} {c.nome.startsWith("Giro") ? `${dec(Math.abs(delta))}×` : `${dec(Math.abs(delta) * 100)} p.p.`} vs. 12 meses anteriores ({delta > 0 ? "melhorou" : "piorou"})

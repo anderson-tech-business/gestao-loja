@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { NADA_GRAVADO, erroBanco, falha, sucesso, validar, zData, zId, zQuantidade, zQuantidadeOpcional, zTexto, zValor, type Estado } from "@/lib/acao";
+import { qtd } from "@/lib/formato";
 import { exigirModulo } from "@/lib/permissoes";
 
 const atualizar = () => { revalidatePath("/produtos", "layout"); revalidatePath("/"); };
@@ -54,14 +55,16 @@ export async function criarProduto(_: Estado, fd: FormData): Promise<Estado> {
   const temCompra = !!v.dados.preco_compra?.trim();
   const compra = temCompra ? schemaCompra.safeParse(v.dados) : null;
   if (compra && !compra.success) return falha(compra.error.issues.map((i) => i.message).join("; "));
+  // A primeira compra soma no estoque sozinha (gatilho no banco). Se a quantidade em estoque foi informada, ela é a que vale.
+  const contado = v.dados.estoque_atual ?? null;
   const { data: prod, error } = await sb.from("produtos").insert({
     categoria_id: categoriaId, nome: v.dados.nome.replace(/\s+/g, " "),
     codigo: v.dados.codigo ?? null, unidade: v.dados.unidade ?? "UN", fornecedor: v.dados.fornecedor ?? null,
-    estoque_atual: v.dados.estoque_atual ?? null, estoque_minimo: v.dados.estoque_minimo ?? null, observacao: v.dados.observacao ?? null,
+    estoque_atual: contado, estoque_minimo: v.dados.estoque_minimo ?? null, observacao: v.dados.observacao ?? null,
   }).select("id").single();
   if (error || !prod) return falha(erroBanco(error));
   if (compra?.success) {
-    const r = await sb.from("compras_produto").insert({ produto_id: prod.id, ...compra.data });
+    const r = await sb.from("compras_produto").insert({ produto_id: prod.id, ...compra.data, soma_estoque: contado === null });
     if (r.error) return falha(erroBanco(r.error));
   }
   atualizar();
@@ -69,17 +72,20 @@ export async function criarProduto(_: Estado, fd: FormData): Promise<Estado> {
 }
 
 export async function salvarCompra(_: Estado, fd: FormData): Promise<Estado> {
-  const v = validar(schemaCompra.extend({ produto_id: zId, id: opcional(zId) }), fd);
+  const v = validar(schemaCompra.extend({ produto_id: zId, id: opcional(zId), soma_estoque: z.string().optional() }), fd);
   if ("erro" in v) return falha(v.erro);
   const { sb } = await exigirModulo("produtos", "editar");
-  const { id, ...linha } = v.dados;
+  const { id, ...resto } = v.dados;
+  const linha = { ...resto, soma_estoque: resto.soma_estoque === "on" };
   const { data, error } = id
     ? await sb.from("compras_produto").update(linha).eq("id", id).eq("produto_id", linha.produto_id).select("id")
     : await sb.from("compras_produto").insert(linha).select("id");
   if (error) return falha(erroBanco(error));
   if (!data?.length) return falha(NADA_GRAVADO);
   atualizar();
-  return sucesso(id ? "Compra atualizada." : "Compra lançada.");
+  const { data: p } = await sb.from("produtos").select("estoque_atual, unidade").eq("id", linha.produto_id).maybeSingle();
+  const saldo = p?.estoque_atual != null ? ` Estoque agora: ${qtd(p.estoque_atual)} ${p.unidade}.` : "";
+  return sucesso(`${id ? "Compra atualizada." : "Compra lançada."}${saldo}`);
 }
 
 export async function excluirCompra(_: Estado, fd: FormData): Promise<Estado> {
