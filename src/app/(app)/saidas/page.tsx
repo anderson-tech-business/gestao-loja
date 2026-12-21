@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Abrir, Cartao, Kpi, Kpis, SeletorMes, Titulo, Vazio, inputCls } from "@/components/ui";
 import { boletosUrgentes } from "@/lib/consultas";
-import { brl, dataBR, dataParam, hojeISO, limitesMes, mesParam, nomeMes, plural, texto } from "@/lib/formato";
+import { brl, dataBR, dataParam, hojeISO, limitesMes, mesParam, nomeMes, periodoParam, plural, texto } from "@/lib/formato";
 import { padraoBusca } from "@/lib/normalizar";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { FormBoleto } from "./forms";
@@ -17,13 +17,17 @@ export default async function SaidasPage({ searchParams }: PageProps<"/saidas">)
   const mes = mesParam(sp.mes);
   const dia = dataParam(sp.dia, mes === hoje.slice(0, 7) ? hoje : `${mes}-01`);
   const q = texto(sp.q);
-  const todos = sp.todos === "1";
+  // Lista de boletos: período (padrão: mês inteiro) e situação (padrão: todos).
+  const periodo = periodoParam(sp.de, sp.ate, mes);
+  const situacao = sp.situacao === "pendentes" || sp.situacao === "pagos" ? sp.situacao : "todos";
   const { inicio, fim } = limitesMes(mes);
   const { sb } = await exigirUsuario();
 
-  const [urg, bMes, bDia, fixosDia, busca] = await Promise.all([
+  const [urg, bMes, bPeriodo, bDia, fixosDia, busca] = await Promise.all([
     boletosUrgentes(),
     sb.from("boletos").select(COLS).gte("vencimento", inicio).lte("vencimento", fim).order("vencimento").order("descricao").returns<BoletoLinha[]>(),
+    periodo.mesInteiro ? null
+      : sb.from("boletos").select(COLS).gte("vencimento", periodo.de).lte("vencimento", periodo.ate).order("vencimento").order("descricao").limit(1000).returns<BoletoLinha[]>(),
     sb.from("boletos").select(COLS).eq("vencimento", dia).order("descricao").returns<BoletoLinha[]>(),
     sb.from("gastos_fixos_mes").select("id, valor, pago, gastos_fixos(descricao)").eq("vencimento", dia),
     q ? sb.from("boletos").select(COLS).ilike("descricao_normalizada", padraoBusca(q)).order("vencimento", { ascending: false }).limit(200).returns<BoletoLinha[]>() : null,
@@ -35,15 +39,29 @@ export default async function SaidasPage({ searchParams }: PageProps<"/saidas">)
   const vencidos = doMes.filter((b) => !b.pago && b.vencimento < hoje);
   const listaDia = bDia.data ?? [];
   const fixosNoDia = (fixosDia.data ?? []) as unknown as { id: number; valor: number; pago: boolean; gastos_fixos: { descricao: string } | null }[];
-  const pendentesMes = doMes.filter((b) => !b.pago);
-  const listaMes = todos ? doMes : pendentesMes;
+  const doPeriodo = bPeriodo ? (bPeriodo.data ?? []) : doMes;
+  const pendentesPeriodo = doPeriodo.filter((b) => !b.pago);
+  const pagosPeriodo = doPeriodo.filter((b) => b.pago);
+  const listaPeriodo = situacao === "pendentes" ? pendentesPeriodo : situacao === "pagos" ? pagosPeriodo : doPeriodo;
+  const totalLista = listaPeriodo.reduce((a, b) => a + Number(b.valor), 0);
   const grupos = [
     { titulo: "Vencidos", g: urg.vencidos, cor: "text-red-700" },
     { titulo: "Vencem hoje", g: urg.hoje, cor: "text-red-700" },
     { titulo: "Vencem amanhã", g: urg.amanha, cor: "text-amber-800" },
   ].filter((x) => x.g.lista.length);
   const urgente = urg.vencidos.lista.length + urg.hoje.lista.length > 0;
-  const linkMes = (extra: Record<string, string>) => `/saidas?${new URLSearchParams({ mes, ...extra })}`;
+  const linkSituacao = (s: string) => {
+    const p = new URLSearchParams({ mes });
+    if (!periodo.mesInteiro) { p.set("de", periodo.de); p.set("ate", periodo.ate); }
+    if (s !== "todos") p.set("situacao", s);
+    return `/saidas?${p}#boletos`;
+  };
+  const tituloLista = periodo.mesInteiro ? <>Boletos de {nomeMes(mes)}</> : <>Boletos de {dataBR(periodo.de)} a {dataBR(periodo.ate)}</>;
+  const abas = [
+    { s: "todos", rotulo: "Todos", n: doPeriodo.length },
+    { s: "pendentes", rotulo: "Pendentes", n: pendentesPeriodo.length },
+    { s: "pagos", rotulo: "Pagos", n: pagosPeriodo.length },
+  ];
   const totalDia = listaDia.reduce((a, b) => a + Number(b.valor), 0) + fixosNoDia.reduce((a, f) => a + Number(f.valor), 0);
 
   return (
@@ -112,15 +130,31 @@ export default async function SaidasPage({ searchParams }: PageProps<"/saidas">)
         )}
       </Cartao>
 
-      <Cartao titulo={<span>Boletos de {nomeMes(mes)}</span>} acao={
-        <div className="flex rounded-lg border border-stone-200 p-0.5 text-sm" role="group" aria-label="Filtro">
-          <Link href={linkMes({})} aria-current={!todos ? "page" : undefined}
-            className={`flex min-h-9 items-center rounded-md px-3 ${!todos ? "bg-stone-800 text-white" : "text-stone-600"}`}>Pendentes ({pendentesMes.length})</Link>
-          <Link href={linkMes({ todos: "1" })} aria-current={todos ? "page" : undefined}
-            className={`flex min-h-9 items-center rounded-md px-3 ${todos ? "bg-stone-800 text-white" : "text-stone-600"}`}>Todos ({doMes.length})</Link>
+      <Cartao id="boletos" titulo={<span>{tituloLista}</span>}>
+        <form action="/saidas#boletos" className="mb-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+          <input type="hidden" name="mes" value={mes} />
+          {situacao !== "todos" && <input type="hidden" name="situacao" value={situacao} />}
+          <label className="grid gap-1 text-sm"><span className="text-stone-600">De</span>
+            <input type="date" name="de" defaultValue={periodo.de} className={inputCls} /></label>
+          <label className="grid gap-1 text-sm"><span className="text-stone-600">Até</span>
+            <input type="date" name="ate" defaultValue={periodo.ate} className={inputCls} /></label>
+          <button className="min-h-11 rounded-lg bg-stone-800 px-4 text-sm font-medium text-white">Filtrar</button>
+          {!periodo.mesInteiro && (
+            <Link href={`/saidas?mes=${mes}#boletos`} className="flex min-h-11 items-center justify-center rounded-lg border border-stone-200 px-4 text-sm text-stone-700">Mês inteiro</Link>
+          )}
+        </form>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex rounded-lg border border-stone-200 p-0.5 text-sm" role="group" aria-label="Situação dos boletos">
+            {abas.map((a) => (
+              <Link key={a.s} href={linkSituacao(a.s)} aria-current={situacao === a.s ? "page" : undefined}
+                className={`flex min-h-9 items-center rounded-md px-3 ${situacao === a.s ? "bg-stone-800 text-white" : "text-stone-600"}`}>{a.rotulo} ({a.n})</Link>
+            ))}
+          </div>
+          <p className="text-sm text-stone-600">Total: <span className="font-semibold text-stone-900 tabular-nums">{brl(totalLista)}</span></p>
         </div>
-      }>
-        {listaMes.length === 0 ? <Vazio>{todos ? "Nenhum boleto neste mês." : "Nenhum boleto pendente neste mês."}</Vazio> : <ListaBoletos boletos={listaMes} />}
+        {listaPeriodo.length === 0
+          ? <Vazio>{situacao === "pendentes" ? "Nenhum boleto pendente neste período." : situacao === "pagos" ? "Nenhum boleto pago neste período." : "Nenhum boleto neste período."}</Vazio>
+          : <ListaBoletos boletos={listaPeriodo} />}
       </Cartao>
 
       <GastosFixos mes={mes} />

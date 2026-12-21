@@ -11,7 +11,8 @@ export function ListaBoletos({ boletos, compacta }: { boletos: BoletoLinha[]; co
   return (
     <ul className="divide-y divide-stone-100">
       {boletos.map((b) => {
-        const p = b.parcela_numero && b.parcelas_total ? { parcela: b.parcela_numero, total: b.parcelas_total } : parcela(b.descricao);
+        // As colunas valem 1/1 por padrão (boletos importados e avulsos): aí a parcela vem do texto ("ELETROLESTE 4X2").
+        const p = b.parcelas_total && b.parcelas_total > 1 && b.parcela_numero ? { parcela: b.parcela_numero, total: b.parcelas_total } : parcela(b.descricao);
         const vencido = !b.pago && b.vencimento < hoje;
         return (
           <li key={b.id} className={`py-2 text-sm ${b.pago ? "text-stone-600" : ""}`}>

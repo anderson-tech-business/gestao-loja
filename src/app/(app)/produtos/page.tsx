@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Abrir, Cartao, Kpi, Kpis, LinkBotao, Titulo, Vazio, inputCls } from "@/components/ui";
-import { brl, custo, dataBR, dec, hojeISO, num, plural, texto } from "@/lib/formato";
+import { brl, custo, dataBR, dec, hojeISO, num, plural, somarDias, texto } from "@/lib/formato";
 import { padraoBusca } from "@/lib/normalizar";
 import { exigirUsuario } from "@/lib/supabase/server";
 import { FormAliquota, FormNovoProduto } from "./forms";
@@ -8,6 +8,9 @@ import { ImportarNota } from "./importar-nota";
 import { meuPerfil, pode } from "@/lib/permissoes";
 
 const LIMITE = 150;
+const DIAS_RECENTES = 7;
+const COLS_LISTA = "produto_id, nome, categoria, data, preco_compra, preco_venda, quantidade, lucro_liquido_unit, margem_pct, dias_ultimo_intervalo, media_dias_entre_compras";
+type LinhaProduto = { produto_id: number; nome: string; categoria: string; data: string | null; preco_compra: number; preco_venda: number; quantidade: number; lucro_liquido_unit: number; margem_pct: number; dias_ultimo_intervalo: number | null; media_dias_entre_compras: number | null };
 
 const ORDENS = {
   recentes: { rotulo: "Compras mais recentes", col: "data", asc: false },
@@ -27,18 +30,35 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
   const { sb } = await exigirUsuario();
 
   let consulta = sb.from("v_produto_ultima_compra")
-    .select("produto_id, nome, categoria, data, preco_compra, preco_venda, quantidade, lucro_liquido_unit, margem_pct, dias_ultimo_intervalo, media_dias_entre_compras", { count: "exact" })
+    .select(COLS_LISTA, { count: "exact" })
     .order(o.col, { ascending: o.asc, nullsFirst: false }).order("nome").limit(LIMITE);
   if (q) consulta = consulta.ilike("nome_normalizado", padraoBusca(q));
   if (cat) consulta = consulta.eq("categoria_id", cat);
 
+  // Lançados nos últimos dias (produto novo ou compra digitada agora, mesmo com data antiga):
+  // a lista principal ordena pela DATA da compra e mostra só 150, então eles podiam sumir dela.
+  const desde = `${somarDias(hojeISO(), -DIAS_RECENTES)}T00:00:00-03:00`;
+  const recentes = async (): Promise<LinhaProduto[]> => {
+    if (q || cat || soma) return [];
+    const [novos, compras] = await Promise.all([
+      sb.from("produtos").select("id").gte("criado_em", desde).order("criado_em", { ascending: false }).limit(30),
+      sb.from("compras_produto").select("produto_id").gte("criado_em", desde).order("criado_em", { ascending: false }).limit(60),
+    ]);
+    const ids = [...new Set([...(novos.data ?? []).map((r) => r.id as number), ...(compras.data ?? []).map((r) => r.produto_id as number)])].slice(0, 30);
+    if (!ids.length) return [];
+    const { data } = await sb.from("v_produto_ultima_compra").select(COLS_LISTA).in("produto_id", ids).returns<LinhaProduto[]>();
+    const ordem = new Map(ids.map((id, i) => [id, i]));
+    return (data ?? []).sort((a, b) => (ordem.get(a.produto_id) ?? 0) - (ordem.get(b.produto_id) ?? 0));
+  };
+
   const perfil = await meuPerfil();
   const podeEditar = pode(perfil, "produtos", "editar");
-  const [{ data: produtos, count }, { data: categorias }, somatoria, { data: cfg }] = await Promise.all([
-    consulta,
+  const [{ data: produtos, count }, { data: categorias }, somatoria, { data: cfg }, lancados] = await Promise.all([
+    consulta.returns<LinhaProduto[]>(),
     sb.from("categorias").select("id, nome").order("nome"),
     soma ? sb.from("v_produtos_somatoria").select("*").order("total_venda", { ascending: false }) : null,
     sb.from("configuracoes").select("valor").eq("chave", "aliquota_imposto").maybeSingle(),
+    recentes(),
   ]);
   const aliquota = Number(cfg?.valor ?? 0.08);
   const linhasSoma = (somatoria?.data ?? []).filter((s) => !cat || s.categoria_id === cat);
@@ -98,31 +118,46 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
       )}
       <Abrir rotulo="+ Novo produto"><FormNovoProduto categorias={categorias ?? []} categoriaAtual={cat || undefined} hoje={hojeISO()} /></Abrir>
 
+      {lancados.length > 0 && (
+        <Cartao titulo={`Lançados nos últimos ${DIAS_RECENTES} dias (${lancados.length})`}>
+          <p className="mb-2 text-xs text-stone-600">Produtos cadastrados ou com compra digitada nesta semana, mesmo que a data da compra seja antiga.</p>
+          <ul className="divide-y divide-stone-100">
+            {lancados.map((p) => <ItemProduto key={p.produto_id} p={p} />)}
+          </ul>
+        </Cartao>
+      )}
+
       <Cartao titulo={`${plural(count ?? 0, "produto")}${(count ?? 0) > LIMITE ? ` — mostrando ${LIMITE}, refine a busca` : ""}`}>
         {(produtos ?? []).length === 0 ? <Vazio>Nenhum produto encontrado.</Vazio> : (
           <ul className="divide-y divide-stone-100">
             {(produtos ?? []).map((p) => (
-              <li key={p.produto_id}>
-                <Link href={`/produtos/${p.produto_id}`} className="-mx-2 grid gap-1 rounded-lg px-2 py-2.5 text-sm hover:bg-stone-50 sm:grid-cols-[1fr_auto]">
-                  <span>
-                    <span className="font-medium">{p.nome}</span>
-                    <span className="block text-xs text-stone-600">{p.categoria}{p.data && ` · última compra ${dataBR(p.data)}`}
-                      {p.dias_ultimo_intervalo != null && ` · ${p.dias_ultimo_intervalo} dias desde a anterior`}
-                      {p.media_dias_entre_compras != null && ` · média ${dec(p.media_dias_entre_compras)} dias`}</span>
-                  </span>
-                  {p.data ? (
-                    <span className="flex gap-3 text-xs tabular-nums sm:text-right">
-                      <span>compra <b>{custo(p.preco_compra)}</b></span>
-                      <span>venda <b>{num(p.preco_venda)}</b></span>
-                      <span className={Number(p.lucro_liquido_unit) < 0 ? "text-red-700" : "text-emerald-700"}>lucro <b>{num(p.lucro_liquido_unit)}</b> ({dec(p.margem_pct)}%)</span>
-                    </span>
-                  ) : <span className="text-xs text-stone-400">sem compras</span>}
-                </Link>
-              </li>
+              <ItemProduto key={p.produto_id} p={p} />
             ))}
           </ul>
         )}
       </Cartao>
     </>
+  );
+}
+
+function ItemProduto({ p }: { p: LinhaProduto }) {
+  return (
+    <li>
+      <Link href={`/produtos/${p.produto_id}`} className="-mx-2 grid gap-1 rounded-lg px-2 py-2.5 text-sm hover:bg-stone-50 sm:grid-cols-[1fr_auto]">
+        <span>
+          <span className="font-medium">{p.nome}</span>
+          <span className="block text-xs text-stone-600">{p.categoria}{p.data && ` · última compra ${dataBR(p.data)}`}
+            {p.dias_ultimo_intervalo != null && ` · ${p.dias_ultimo_intervalo} dias desde a anterior`}
+            {p.media_dias_entre_compras != null && ` · média ${dec(p.media_dias_entre_compras)} dias`}</span>
+        </span>
+        {p.data ? (
+          <span className="flex gap-3 text-xs tabular-nums sm:text-right">
+            <span>compra <b>{custo(p.preco_compra)}</b></span>
+            <span>venda <b>{num(p.preco_venda)}</b></span>
+            <span className={Number(p.lucro_liquido_unit) < 0 ? "text-red-700" : "text-emerald-700"}>lucro <b>{num(p.lucro_liquido_unit)}</b> ({dec(p.margem_pct)}%)</span>
+          </span>
+        ) : <span className="text-xs text-stone-400">sem compras</span>}
+      </Link>
+    </li>
   );
 }

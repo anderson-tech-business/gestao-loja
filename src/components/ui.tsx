@@ -6,9 +6,9 @@ import { deslocarMes, nomeMes } from "@/lib/formato";
 
 export const cn = (...c: ClassValue[]) => twMerge(clsx(c));
 
-export function Cartao({ titulo, acao, children, className }: { titulo?: ReactNode; acao?: ReactNode; children: ReactNode; className?: string }) {
+export function Cartao({ titulo, acao, children, className, id }: { titulo?: ReactNode; acao?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={cn("rounded-lg border border-stone-200 border-t-4 border-t-grafite-800 bg-white p-4 shadow-sm lg:p-5", className)}>
+    <section id={id} className={cn("rounded-lg border border-stone-200 border-t-4 border-t-grafite-800 bg-white p-4 shadow-sm lg:p-5", className)}>
       {(titulo || acao) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           {titulo && <h2 className="text-lg font-bold uppercase tracking-wide text-stone-800">{titulo}</h2>}
@@ -89,13 +89,4 @@ export function LinkBotao({ href, children, variante = "primario" }: { href: str
 }
 
 /** Painel recolhível (formulários de lançamento). */
-export function Abrir({ rotulo, children, aberto }: { rotulo: string; children: ReactNode; aberto?: boolean }) {
-  return (
-    <details open={aberto} className="group rounded-xl border border-stone-200 bg-white shadow-sm">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 font-medium text-marca-800">
-        {rotulo}<span className="text-stone-400 transition group-open:rotate-45">+</span>
-      </summary>
-      <div className="border-t border-stone-100 p-4">{children}</div>
-    </details>
-  );
-}
+export { Abrir } from "./abrir";

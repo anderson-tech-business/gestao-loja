@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { NADA_GRAVADO, erroBanco, falha, sucesso, validar, zData, zId, zTexto, zValor, type Estado } from "@/lib/acao";
 import { exigirModulo } from "@/lib/permissoes";
-import { brl, dataBR, hojeISO, lerValor, limitesMes, plural } from "@/lib/formato";
+import { brl, dataBR, hojeISO, isoValida, lerValor, limitesMes, plural } from "@/lib/formato";
 
 const atualizar = () => { revalidatePath("/saidas", "layout"); revalidatePath("/", "layout"); };
 
@@ -47,7 +47,7 @@ export async function salvarBoleto(_: Estado, fd: FormData): Promise<Estado> {
     const lidosValores = fd.getAll("valores").map(String);
     const datas = lidasDatas.length ? lidasDatas : [v.dados.vencimento];
     const valores = (lidosValores.length ? lidosValores : [String(v.dados.valor)]).map((s) => lerValor(s) ?? Number.NaN);
-    if (datas.length !== n || datas.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)))) return falha("Informe uma data válida para cada parcela.");
+    if (datas.length !== n || datas.some((d) => !isoValida(d))) return falha("Informe uma data válida para cada parcela.");
     if (valores.length !== n || valores.some((x) => !Number.isFinite(x) || x <= 0)) return falha("Informe um valor válido para cada parcela.");
     const centavos = valores.map((x) => Math.round(x * 100));
     if (centavos.reduce((a, b) => a + b, 0) !== Math.round(v.dados.valor * 100)) return falha("A soma das parcelas deve ser igual ao valor total.");

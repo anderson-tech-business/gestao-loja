@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { lerValor } from "./formato";
+import { isoValida, lerValor } from "./formato";
 
 /** Estado devolvido pelas Server Actions aos formulários. */
 export type Estado = { ok?: string; erro?: string; t?: number } | null;
@@ -30,7 +30,7 @@ export const zValorOuZero = z.preprocess(
   z.number({ error: "Valor inválido" }),
 );
 
-export const zData = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").refine((s) => !Number.isNaN(Date.parse(s)), "Data inválida");
+export const zData = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").refine((s) => isoValida(s), "Data inválida");
 export const zId = z.coerce.number().int().positive();
 export const zTexto = (nome: string, max = 200) => z.string().trim().min(1, `Informe ${nome}`).max(max);
 

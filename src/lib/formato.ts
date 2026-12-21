@@ -92,9 +92,16 @@ export function mesParam(v: string | string[] | undefined, hoje = hojeISO()): st
   return s && /^\d{4}-(0[1-9]|1[0-2])$/.test(s) ? s : hoje.slice(0, 7);
 }
 
+/** Data aaaa-mm-dd que existe no calendário (recusa 31/02, que o Date.parse aceita). */
+export function isoValida(s: string | null | undefined): s is string {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = new Date(`${s}T12:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === s;
+}
+
 export function dataParam(v: string | string[] | undefined, padrao: string): string {
   const s = Array.isArray(v) ? v[0] : v;
-  return s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : padrao;
+  return isoValida(s) ? s : padrao;
 }
 
 /** Desloca um mês aaaa-mm em n meses. */
@@ -109,6 +116,24 @@ export function limitesMes(mes: string): { inicio: string; fim: string } {
   const inicio = `${mes}-01`;
   const fim = somarDias(`${deslocarMes(mes, 1)}-01`, -1);
   return { inicio, fim };
+}
+
+/**
+ * Período de datas (de/até) vindo da URL. Sem datas válidas, vale o mês inteiro.
+ * Datas invertidas são trocadas; o período é limitado a 366 dias a partir de "de".
+ */
+export function periodoParam(
+  de: string | string[] | undefined,
+  ate: string | string[] | undefined,
+  mes: string,
+): { de: string; ate: string; mesInteiro: boolean } {
+  const { inicio, fim } = limitesMes(mes);
+  let a = dataParam(de, inicio);
+  let b = dataParam(ate, fim);
+  if (a > b) [a, b] = [b, a];
+  const limite = somarDias(a, 365);
+  if (b > limite) b = limite;
+  return { de: a, ate: b, mesInteiro: a === inicio && b === fim };
 }
 
 export function texto(v: string | string[] | undefined): string {
