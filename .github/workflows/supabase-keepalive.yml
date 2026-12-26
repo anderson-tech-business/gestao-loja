@@ -1,0 +1,46 @@
+# Mantém o projeto Supabase (plano free) ativo: o Supabase pausa projetos
+# sem atividade por 7 dias. Uma vez por dia, chama a função public.hoje_sp()
+# pela API REST, o que executa uma consulta real no Postgres.
+# hoje_sp() não lê nem grava dados e já pode ser executada pela chave anon.
+#
+# Secrets necessários (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL       ex.: https://<ref>.supabase.co
+#   SUPABASE_ANON_KEY  chave publishable (sb_publishable_...) ou anon legada
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "17 9 * * *" # todo dia às 06:17 (America/Sao_Paulo)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Consulta diária ao banco
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Conferir secrets
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Configure os secrets SUPABASE_URL e SUPABASE_ANON_KEY no repositório."
+            exit 1
+          fi
+      - name: Chamar public.hoje_sp()
+        run: |
+          status=$(curl -sS -o resposta.txt -w "%{http_code}" \
+            --retry 3 --retry-delay 20 --retry-all-errors --max-time 30 \
+            -X POST "${SUPABASE_URL%/}/rest/v1/rpc/hoje_sp" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "HTTP $status — resposta: $(cat resposta.txt)"
+          if [ "${status:0:1}" != "2" ]; then
+            echo "::error::O banco respondeu HTTP $status. Se o projeto estiver pausado, restaure-o no painel do Supabase."
+            exit 1
+          fi

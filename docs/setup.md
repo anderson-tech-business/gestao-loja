@@ -35,6 +35,7 @@ Node 23.6.0 · npm (o pnpm não está instalado) · Python 3.13 · Docker 29.7.2
 ## CI/CD
 - `.github/workflows/ci.yml`: lint, typecheck, testes e build em todo push/PR.
 - Migrations: na `main`, roda `supabase db push` se existirem os secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` e `SUPABASE_PROJECT_REF` no GitHub. Sem eles, o passo é pulado com aviso.
+- `.github/workflows/supabase-keepalive.yml`: todo dia chama `public.hoje_sp()` pela API REST para o Supabase (plano free) não pausar o projeto por inatividade. Precisa dos secrets `SUPABASE_URL` e `SUPABASE_ANON_KEY` (chave publishable ou anon). Dá para rodar na hora em Actions > Supabase keep-alive > Run workflow. O GitHub desliga workflows agendados após 60 dias sem atividade no repositório; se isso acontecer, reative em Actions.
 
 ## Edge Function de usuários
 - Código em `supabase/functions/admin-usuarios`. Local: `npx supabase functions serve`. Produção: `npx supabase functions deploy admin-usuarios` (usa o login da CLI; a `service_role` é injetada pelo Supabase, nunca vai para a Vercel).
